@@ -1,5 +1,6 @@
 import limits from '../limits.json' with { type: 'json' };
-import './run-export.js';
+import { runOutputs } from './run-export.js';
+import { hasDiskStore, logRun } from './store.js';
 import { setupModelPicker } from './model-picker.js';
 import { mayReplaceSetup, readCaseSetup, setupCases } from './cases.js';
 import { checkFactPair, compareFactChecks, prepareFactInputs, sameFactScenario } from './fact-test.js';
@@ -9,7 +10,8 @@ import { redactTraceText, setupCallTrace, traceBody } from './call-trace.js';
 import { sourceText } from './markdown.js';
 import { formatWrittenResults, renderResult } from './layouts.js';
 import {
-  beginRun, keyClearedReason, linkRunOutput, receipts, recordAttempt, setRunActivity, timeoutReason, withCallDeadline,
+  beginRun, describeRunSummary, keyClearedReason, linkRunOutput, publicRunRecord, receipts, recordAttempt, setRunActivity,
+  summarizeRun, timeoutReason, withCallDeadline,
 } from './run-state.js';
 import {
   CompletionError, completionBody, describeModel, freeRetryLimit, isFreeModel, readCompletion, withFreeRetries,
@@ -93,6 +95,7 @@ async function completeOnce({
   };
   let response;
   let responseText;
+  const started = performance.now();
   try {
     response = await fetch(endpoint, {
       method: 'POST',
@@ -134,6 +137,7 @@ async function completeOnce({
   finish({
     state: signal.aborted ? 'aborted' : response.ok ? 'received' : 'http_error',
     http_status: response.status,
+    elapsedMs: Math.round(performance.now() - started),
     ...tracedResponse,
   });
   if (signal.aborted) {
@@ -874,6 +878,37 @@ for (const experiment of experiments) {
     url.hash = experiment.id;
     copy(url.href, experiment.querySelector('[data-part="share-status"]'), 'Example link copied.',
       `Copy this example link: ${url.href}`);
+  });
+}
+
+// After every run: show what it cost, and (locally) append it to the run log in the data folder.
+// A picked-up run settles again under the same ID, so the session total keeps one summary per run.
+const sessionRuns = new Map();
+for (const experiment of experiments) {
+  experiment.addEventListener('run-settled', async ({ detail: { run, state } }) => {
+    const summary = summarizeRun(run);
+    sessionRuns.set(run.id, summary);
+    const session = [...sessionRuns.values()].reduce((total, item) => total + item.cost, 0);
+    const line = experiment.querySelector('[data-part="run-cost"]');
+    const text = `This run: ${describeRunSummary(summary)}.${sessionRuns.size > 1 ? ` This session: $${session.toFixed(4)} reported across ${sessionRuns.size} runs.` : ''}`;
+    if (line) {
+      line.textContent = text;
+      line.hidden = false;
+    }
+    if (!hasDiskStore()) return;
+    try {
+      await logRun({
+        record: publicRunRecord(run),
+        outputs: runOutputs(experiment, run),
+        summary: {
+          runId: run.id, experiment: run.experiment, startedAt: run.startedAt, settledAt: new Date().toISOString(), state,
+          ...summary, canary: run.canary ?? null, outcome: run.outcome ?? null,
+        },
+      });
+      experiment.dispatchEvent(new Event('run-logged'));
+    } catch (error) {
+      if (line) line.textContent = `${text} Not saved to the run log: ${error.message}`;
+    }
   });
 }
 

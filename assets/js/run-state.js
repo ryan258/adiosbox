@@ -25,6 +25,8 @@ export const graphLabModes = ['repair', 'evidence', 'stop', 'cost'];
 const runsBySignal = new WeakMap();
 const runsByOutput = new WeakMap();
 const activity = new Map();
+const latestRuns = new WeakMap();
+const busy = ['running', 'waiting for your choice'];
 
 export function beginRun(experiment, signal, output, previous) {
   const sourceId = experiment.dataset.labGraph;
@@ -43,6 +45,7 @@ export function beginRun(experiment, signal, output, previous) {
   };
   if (signal) runsBySignal.set(signal, run);
   if (output) linkRunOutput(output, run);
+  latestRuns.set(experiment, run);
   return run;
 }
 
@@ -82,7 +85,37 @@ export function isRunBusy(experiment) {
   return state === 'running' || state === 'waiting for your choice';
 }
 
+// Totals for one run, from the attempts a person may see (blind calls count after reveal).
+export function summarizeRun(run) {
+  const attempts = publicRunRecord(run).attempts.filter(attempt => attempt.finishedAt);
+  const sum = values => values.reduce((total, value) => total + value, 0);
+  const reported = property => attempts.map(attempt => attempt.usage?.[property]).filter(value => Number.isFinite(value) && value >= 0);
+  const tokens = reported('total_tokens');
+  const cost = reported('cost');
+  return {
+    calls: attempts.length,
+    tokens: sum(tokens),
+    tokensReported: tokens.length,
+    cost: sum(cost),
+    costReported: cost.length,
+    ms: sum(attempts.map(attempt => attempt.elapsedMs).filter(Number.isFinite)),
+    models: [...new Set(attempts.map(attempt => attempt.requestedModel).filter(Boolean))],
+  };
+}
+
+export function describeRunSummary(summary) {
+  if (!summary.calls) return 'No calls finished.';
+  const partial = (count, text) => count < summary.calls ? `${text} (${count} of ${summary.calls} reported)` : text;
+  return [
+    `${summary.calls} ${summary.calls === 1 ? 'call' : 'calls'}`,
+    summary.tokensReported ? partial(summary.tokensReported, `${summary.tokens.toLocaleString('en-US')} tokens`) : 'tokens unreported',
+    summary.costReported ? partial(summary.costReported, `$${summary.cost.toFixed(summary.cost && summary.cost < 0.01 ? 4 : 2)}`) : 'cost unreported',
+    `${(summary.ms / 1000).toFixed(1)} s call time`,
+  ].join(' · ');
+}
+
 export function setRunActivity(experiment, state) {
+  const settling = busy.includes(activity.get(experiment)) && !busy.includes(state);
   if (state) activity.set(experiment, state);
   else activity.delete(experiment);
   const status = document.getElementById('active-workbenches');
@@ -95,4 +128,9 @@ export function setRunActivity(experiment, state) {
     status.append(link, ` (${description})`);
   }
   status.hidden = !activity.size;
+  // One hook for every workbench: cost display and the local run log listen for this.
+  const run = latestRuns.get(experiment);
+  if (settling && run?.attempts.length) {
+    experiment.dispatchEvent(new CustomEvent('run-settled', { detail: { run, state: state ?? 'finished' } }));
+  }
 }
