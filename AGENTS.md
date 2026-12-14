@@ -11,7 +11,7 @@ CLAUDE.md imports this file, so the GitNexus section lives only here. Refresh th
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **adiosbox**.
+This project is indexed by GitNexus as **adiosbox** (1418 symbols, 4290 relationships, 105 execution flows).
 
 > Index stale? Run `node .gitnexus/run.cjs analyze --index-only` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? Bootstrap with `npx`, `bunx`, or `pnpm dlx` — e.g. `bunx gitnexus@latest analyze` (npm 11 npx crash; #1939).
 
