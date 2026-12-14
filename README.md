@@ -34,6 +34,8 @@ For the public visitor preview, use `hugo server --disableLiveReload` and open [
 
 In the local launcher, **Save case** keeps inputs, model picks, and prompt edits in your browser. Open **Saved cases** to restore or back up a setup. When you edit an open case, you can update it or save a copy. Enable draft recovery there to keep one edited workbench setup between sessions. **Restore latest draft** is available above the catalog once a draft exists. Save that setup as a case and export cases to back it up. The graph checkpoint and approved brief live in the tab. A result download carries its own request receipt. A run-record download carries the run ID, revisions, and recorded attempts, including retries and pick-up.
 
+The launcher mirrors saved cases and the latest draft to `~/Documents/Adiosbox/cases.json` (set `ADIOSBOX_DATA` to use another folder), with a daily copy in `backups/`, and restores anything the browser lost on the next launch. It also appends every finished run to `runs/`: the run record, outputs, and a cost summary. Every workbench shows calls, tokens, reported cost, call time, and a session total after a run, and canary workbenches read the log in **Run history**. The files are private to your user account and never contain the key.
+
 ## Add or edit an experiment
 
 1. Copy a definition with the same workbench type from [data/experiments](data/experiments). Keep existing slugs stable because links and saved cases use them. Give a new entry a unique order and a shelf from [data/shelves.yaml](data/shelves.yaml).
@@ -47,7 +49,7 @@ The comparison lab covers fork repair, evidence tracing, blind model ratings, pa
 
 ## Prompting techniques
 
-Five lab workbenches test one prompting technique each: boundary examples, fact placement, dependency-first scheduling, a three-vote ballot, and schema-enforced JSON. Each has several sample cases and shows its full prompt under **Peek at the prompt**. Code grades every reply against an answer key you can edit. A blank model field uses the main model. For a controlled comparison, choose one specific model so every call goes to the same model.
+Five lab workbenches test one prompting technique each: boundary examples, fact placement, dependency-first scheduling, a three-vote ballot, and schema-enforced JSON. Each has several sample cases and shows its full prompt under **Peek at the prompt**. Code grades every reply against an answer key you can edit. A blank model field uses the main model. For a controlled comparison, choose one specific model so every call goes to the same model. Open **Repeat and compare models** to repeat a case up to 10 times across added model IDs (capped at 90 base calls) and see a **Pass rates** table.
 
 ## Call trace
 

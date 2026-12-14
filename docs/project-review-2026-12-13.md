@@ -8,6 +8,8 @@ Reviewed at `d936032` on `main`, in sync with `origin/main`. Working tree clean,
 - **C11:** The **Next experiment** list is grouped by shelf in catalog order. Experiment `order` values were not renumbered, because only one panel shows at a time.
 - **V1:** This check lives in the existing layout test, not in the template.
 
+**Burst 2 status:** E1–E4 are complete, with `npm run check` passing 45/45 and an end-to-end run against the real launcher with a stubbed OpenRouter. E1: the launcher mirrors saved cases to `~/Documents/Adiosbox/cases.json` (`ADIOSBOX_DATA` overrides) with daily backups, and appends every settled run to `runs/`. E4: every workbench shows calls, tokens, reported cost, call time, and a session total. E2: prompt-technique labs repeat up to 10 runs across added models, with a pass-rate table, capped at 90 calls. E3 took a lighter form: instead of a separate scoreboard, canary workbenches show a **Run history** table read from the run log.
+
 Legend: **P0** fix now (user-visible bug or risk) · **P1** fix soon (wrong content, misleading docs, a11y) · **P2** enhancement · **Size** S < 1 h, M = half day, L = 1–3 days.
 
 ---

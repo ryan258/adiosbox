@@ -32,6 +32,8 @@ npm start
 
 `npm start` runs `python3 scripts/playground.py`. Open the [local playground](http://127.0.0.1:1313/). The launcher keeps your key in the local Python process and sends it to OpenRouter when you run an experiment. With the hosted visitor form, the browser sends the visitor’s own key and prompt directly to OpenRouter. The model catalog lookup uses the public model list without sending a key. Review anything sensitive in the input before you run it, including pasted source excerpts and handoff notes.
 
+The launcher also keeps your work on disk, in `~/Documents/Adiosbox` unless you set `ADIOSBOX_DATA` to another folder. `cases.json` mirrors your saved cases and latest draft, and the first save each day keeps the previous copy in `backups/`. `runs/` holds an append-only log with one line per finished run: the run record, its outputs, and a summary of calls, tokens, reported cost, and time. The files are readable only by you and never hold your key. The launcher refuses to save text that contains one. The hosted site has no disk copy or run log.
+
 The launcher builds a snapshot at startup. After a source edit or a key change, stop it with **Ctrl+C** and run the launcher again. Refresh the page to see the new build. Copy any draft or result you want to keep before a refresh. For the hosted visitor flow, enter a key once under **Your setup** and select **Clear** when you’re done.
 
 ## Choose the workbench that fits the question
@@ -235,7 +237,7 @@ The local **Saved cases** panel reopens the input, editable prompts, model picks
 
 Turn on **Keep my latest edited setup in this browser** to recover one setup after closing the tab. Use **Restore latest draft** above the catalog or in **Saved cases**. Loading a sample or transferring text asks before replacing a recoverable setup. Finish or cancel a running workbench before replacing its setup. A chain, graph, or lab ready for pick-up remains available from the activity links until you resume, discard it, or change its source. Save a case and export cases for a backup. Graph checkpoints, approved assignments, and checklist ticks live in the tab. Use **More** to download a single result with the request that produced it. Use **Download latest run record** or a graph or lab’s run-record download to include all recorded attempts, including retries. **Copy** (run record) copies the visible trace text. The in-page **Call trace** shows recent request and response details. Exports and trace copies can contain your inputs and prompts.
 
-Cases live in this browser on this device. Use **Export cases** to make a JSON backup and **Import cases** to bring it back. Exported files contain the inputs and can include whatever private material you included in a case.
+Cases live in this browser on this device. In the local launcher, every change is also written to `cases.json` in your Adiosbox data folder. If the browser loses its storage, the next launch restores the missing cases and draft from that copy. Use **Export cases** to make a JSON backup to move elsewhere and **Import cases** to bring it back. Exported files contain the inputs and can include whatever private material you included in a case.
 
 ## Comparison lab
 
@@ -263,6 +265,10 @@ Each of these workbenches isolates one prompting technique and grades the replie
 | [Solve the Dependencies First](http://127.0.0.1:1313/#solve-the-dependencies-first) | One-pass scheduling, then a dependency map followed by scheduling | Deadline, prerequisites, and shared resources | 3 |
 | [Three Answers, One Ballot](http://127.0.0.1:1313/#three-answers-one-ballot) | One answer, then a majority of three | First answer and majority against the key, plus reported usage | 3 |
 | [Can the Graph Read the Reply?](http://127.0.0.1:1313/#can-the-graph-read-the-reply) | The Teachback reviewer prompt alone, then with an enforced JSON schema | Usable route and reason, exact two-field JSON, expected route | 2 |
+
+Every workbench shows a cost line under its status after a run: calls, tokens, the cost OpenRouter reported, and call time, plus a running total for the session. When a provider leaves out usage, the line says how many calls reported it.
+
+One run of a prompting technique is an anecdote. Open **Repeat and compare models** to repeat the same case up to 10 times and add up to a few more model IDs, one per line. Every run is graded the same way, and the record ends with a **Pass rates** table: one row per model, one column per check, each cell the passes out of runs. A reply that never arrived is counted as unscored rather than as a pass. The call-budget line multiplies out the total, a plan over 30 calls asks first, and plans over 90 calls are refused.
 
 **Can the Graph Read the Reply?** pins both calls to one OpenRouter provider so the only difference is the schema. Enter the provider slug and choose a specific model that supports structured output; like the scored canaries, it rejects an `openrouter/` router and flags that choice in the call-budget line. Its preselected reviewer is a paid model. Replace it before running if you want to avoid charges. Inspect the model labels in the record, and note that the reported totals include the responses that supply usage data. Where part of the usage is missing, the record shows the coverage.
 

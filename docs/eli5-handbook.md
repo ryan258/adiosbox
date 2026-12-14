@@ -65,7 +65,7 @@ If a run keeps failing, try a specific model instead of the free router, or shor
 
 **On the website.** You paste your key into the page. Your browser sends each question straight to OpenRouter. Nothing is saved: reload and the key, results, and notes are gone.
 
-**On your own computer.** Run `npm start`. A small Python helper builds the site, keeps your key in a private `.env` file, and passes questions to OpenRouter for you. This mode adds **Save case**, **Saved cases**, and draft recovery, which keep setups in your browser so you can come back later. See the [README](../README.md#run-locally) for setup.
+**On your own computer.** Run `npm start`. A small Python helper builds the site, keeps your key in a private `.env` file, and passes questions to OpenRouter for you. This mode adds **Save case**, **Saved cases**, and draft recovery, which keep setups in your browser so you can come back later. It also keeps a private copy of your saved cases and a log of finished runs in your Adiosbox folder so clearing your browser won't lose them. See the [README](../README.md#run-locally) for setup.
 
 ## Staying safe
 
