@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bentonville’s ebb and flow · Adiosbox</title>
+  <link rel="stylesheet" href="viz.css">
+  <script type="module" src="viz.js"></script>
+</head>
+<body class="viz-root">
+  <main>
+    <header>
+      <p class="eyebrow"><a href="../">Adiosbox</a> · Northwest Arkansas</p>
+      <h1>Bentonville’s ebb and flow</h1>
+      <p class="lede">Bentonville runs on clocks other people set: Walmart’s year, race and festival weeks, the market season, the school calendar, and a town that keeps adding residents. Pick a month to see what is rising, what is quiet, and one job worth doing then. Each job opens in an experiment that reads your own numbers against the tide.</p>
+      <ul class="key">
+        <li><span class="badge primary">Primary source</span> Published figures and dates, linked to the agency or organizer that produced them.</li>
+        <li><span class="badge generated">Generated</span> Numbers an AI model wrote to illustrate a pattern or a fictional scenario, sized against the primary figures named under each chart. They are not measurements.</li>
+      </ul>
+    </header>
+    <section id="tide-anchors" class="tiles" aria-label="Bentonville anchors"></section>
+    <section aria-labelledby="year-title">
+      <h2 id="year-title">The year, month by month</h2>
+      <div id="months" role="group" aria-label="Pick a month"></div>
+      <div id="tide-table"></div>
+      <div id="month-panel" class="card" aria-live="polite"></div>
+    </section>
+    <section aria-labelledby="measured-title">
+      <h2 id="measured-title">The tide, measured and illustrated</h2>
+      <div id="tide-charts"></div>
+    </section>
+    <section aria-labelledby="toolkit-title">
+      <h2 id="toolkit-title">The NWA toolkit, in numbers</h2>
+      <p class="lede">Each chart illustrates one scenario from the NWA toolkit in <code>docs/copy-paste-examples.md</code> and links to the experiment that works it.</p>
+      <div id="anchors" class="tiles" aria-label="Regional anchors"></div>
+      <div id="charts"></div>
+    </section>
+    <footer>
+      <h2>How this page is made</h2>
+      <p>Bentonville figures and dates were checked on Dec 11, 2026. Population and tax figures were read from the source documents, airport counts from the airport’s own table, and event dates from the organizers’ pages as search results showed them. Dates move every year, so confirm one before you plan around it. The regional toolkit figures were checked against their sources on Dec 10, 2026, and the cycling numbers come from the study’s own summary table.</p>
+      <p>Generated numbers and tide levels were written by Claude for this page, kept consistent with the experiments’ worked examples, and sized against the anchors cited under each chart. People and businesses in the scenarios are fictional. Every value is also in the table under its chart.</p>
+    </footer>
+  </main>
+  <div id="tip" role="status" hidden></div>
+</body>
+</html>
