@@ -12,10 +12,13 @@ import { enrich, readFields, sections, stepKind, toneFor, unmatched } from '../a
 import {
   CompletionError, completionBody, freeRetryLimit, readCompletion, withFreeRetries,
 } from '../assets/js/completion-options.js';
-import { checkSchedule, gradeCanary, readVote, runPromptExperiment, validatePromptCase } from '../assets/js/prompt-experiments.js';
+import {
+  canaryHistory, checkSchedule, gradeCanary, readVote, runPromptExperiment, summarizeRepeats, validatePromptCase,
+} from '../assets/js/prompt-experiments.js';
 import { readExport } from '../assets/js/run-export.js';
 import {
-  beginRun, keyClearedReason, linkRunOutput, publicRunRecord, receipts, recordAttempt, timeoutReason,
+  beginRun, describeRunSummary, keyClearedReason, linkRunOutput, publicRunRecord, receipts, recordAttempt, summarizeRun,
+  timeoutReason,
 } from '../assets/js/run-state.js';
 import { createExperimentGraph, requestLimits } from '../assets/graph-runtime.js';
 
@@ -148,13 +151,103 @@ test('canary verdict accounts for disagreements, incomplete replies, and changin
   assert.match(await verdict([answer(4), answer(4), answer(4, 'test/a', 'two')]), /different providers/);
 });
 
+test('repeat runs grade every pass the same way and add up per model', async () => {
+  const answer = value => ({ content: JSON.stringify({ answer: value }), reportedModel: 'test/a', reportedProvider: 'one' });
+  const canary = async replies => runPromptExperiment({ technique: 'canary', answerKind: 'number', prompt: 'p' }, {
+    input: 'q', values: { expected: '4' }, signal: new AbortController().signal,
+    record() {}, progress() {}, usageText: () => '', request: async () => replies.shift(),
+  });
+  const tripped = await canary([answer(4), answer(4), answer(4)]);
+  const missed = await canary([answer(4), answer(5), answer(4)]);
+  assert.deepEqual(tripped.verdict, { result: 'tripped', passed: 3, reason: '' });
+  assert.deepEqual(missed.checks.map(check => check.pass), [true, false, true, false]);
+  const runs = [
+    { model: 'test/a', run: 1, checks: tripped.checks, verdict: tripped.verdict },
+    { model: 'test/a', run: 2, checks: missed.checks, verdict: missed.verdict },
+    { model: 'test/b', run: 1, checks: [{ label: 'Tripped', pass: null }], verdict: null },
+  ];
+  const { rates, markdown } = summarizeRepeats(runs);
+  assert.deepEqual(rates['test/a'].Tripped, { pass: 1, runs: 2, unscored: 0 });
+  assert.deepEqual(rates['test/b'].Tripped, { pass: 0, runs: 1, unscored: 1 });
+  assert.match(markdown, /\| test\/b \| — \| — \| — \| 0\/1 \(1 unscored\) \|/);
+  assert.equal(parseMarkdown(markdown)[0].type, 'table', 'the pass-rate table renders as a table');
+  const history = canaryHistory([
+    { startedAt: '2026-12-01T00:00:00Z', canary: { caseId: 'c1' }, outcome: { runs, repeats: 2 } },
+    { startedAt: '2026-12-02T00:00:00Z', canary: null, outcome: null },
+  ]);
+  assert.deepEqual(history.map(row => [row.model, row.run, row.caseId, row.verdict, row.passed]),
+    [['test/a', '1 of 2', 'c1', 'tripped', 3], ['test/a', '2 of 2', 'c1', 'not yet', 2]], 'runs without a verdict are left out');
+});
+
+test('a run summary totals what OpenRouter reported and says what it did not', () => {
+  const run = { attempts: [
+    { finishedAt: 't', requestedModel: 'test/a', elapsedMs: 1200, usage: { total_tokens: 100, cost: 0.002 } },
+    { finishedAt: 't', requestedModel: 'test/a', elapsedMs: 800, usage: { total_tokens: 50 } },
+    { finishedAt: 't', requestedModel: 'test/b', elapsedMs: 500, visibility: { revealed: false }, usage: { cost: 9 } },
+    { requestedModel: 'test/a' },
+  ] };
+  const summary = summarizeRun(run);
+  assert.deepEqual([summary.calls, summary.tokens, summary.cost, summary.ms, summary.models], [2, 150, 0.002, 2000, ['test/a']],
+    'hidden blind calls and unfinished attempts stay out of the totals');
+  assert.equal(describeRunSummary(summary), '2 calls · 150 tokens · $0.0020 (1 of 2 reported) · 2.0 s call time');
+  assert.equal(describeRunSummary(summarizeRun({ attempts: [] })), 'No calls finished.');
+});
+
+test('the launcher keeps a private disk copy of cases and an append-only run log', () => {
+  const result = JSON.parse(execFileSync('python3', ['-I', '-B', '-c', `
+import json, os, stat, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, ${JSON.stringify(new URL('scripts', root).pathname)})
+import playground
+data = Path(tempfile.mkdtemp())
+out = {}
+out['empty'] = playground.load_cases(data)['cases']
+case = {'id': 'a' * 36, 'name': 'one'}
+payload = {'format': 'adiosbox-cases', 'schemaVersion': 1, 'cases': [case], 'draft': None}
+playground.save_cases(data, payload, 'sk-real-key', today='2026-12-13')
+out['mode'] = oct(stat.S_IMODE(os.stat(data / 'cases.json').st_mode))
+playground.save_cases(data, {**payload, 'cases': []}, 'sk-real-key', today='2026-12-13')
+out['backup'] = json.loads((data / 'backups' / 'cases-2026-12-13.json').read_text())['cases']
+out['current'] = playground.load_cases(data)['cases']
+def refused(call):
+    try: call(); return False
+    except ValueError: return True
+out['refuses_key'] = refused(lambda: playground.save_cases(data, {**payload, 'cases': [{'note': 'sk-or-v1-' + 'x' * 20}]}, 'sk-fake-test-key'))
+out['refuses_own_key'] = refused(lambda: playground.save_cases(data, {**payload, 'cases': [{'note': 'my sk-real-key'}]}, 'sk-real-key'))
+out['refuses_format'] = refused(lambda: playground.save_cases(data, {'cases': []}, 'sk-fake-test-key'))
+run = lambda rid, state: {'record': {'id': rid}, 'summary': {'runId': rid, 'experiment': 'canary-say-unknown', 'state': state}}
+playground.log_run(data, run('b' * 36, 'ready to pick up'), 'sk-fake-test-key', month='2026-12')
+playground.log_run(data, run('b' * 36, 'finished'), 'sk-fake-test-key', month='2026-12')
+playground.log_run(data, run('c' * 36, 'finished'), 'sk-fake-test-key', month='2026-12')
+with open(data / 'runs' / 'index.jsonl', 'a') as torn: torn.write('{"runId": "half')
+out['history'] = [(item['runId'][0], item['state']) for item in playground.run_history(data, 'canary-say-unknown')]
+out['other'] = playground.run_history(data, 'evidence-audit')
+out['full_lines'] = len((data / 'runs' / '2026-12.jsonl').read_text().splitlines())
+out['bad_slug'] = refused(lambda: playground.run_history(data, '../cases'))
+out['bad_run'] = refused(lambda: playground.log_run(data, {'record': {}, 'summary': {'runId': 'x', 'experiment': 'a'}}, 'sk-fake-test-key'))
+print(json.dumps(out))
+`]).toString());
+  assert.deepEqual(result.empty, []);
+  assert.equal(result.mode, '0o600', 'the disk copy is readable only by its owner');
+  assert.deepEqual(result.backup.length, 1, 'the first write of the day keeps the previous copy');
+  assert.deepEqual(result.current, []);
+  assert.deepEqual([result.refuses_key, result.refuses_own_key, result.refuses_format], [true, true, true]);
+  assert.deepEqual(result.history, [['b', 'finished'], ['c', 'finished']], 'a picked-up run keeps its latest summary; a torn line is skipped');
+  assert.deepEqual(result.other, []);
+  assert.equal(result.full_lines, 3);
+  assert.deepEqual([result.bad_slug, result.bad_run], [true, true]);
+});
+
 test('a prompt comparison reports zero replies when every call fails', async () => {
   const replies = await runPromptExperiment({ technique: 'ballot', prompt: 'p' }, {
     input: 'q', values: { expected: 'A' }, signal: new AbortController().signal,
     record() {}, progress() {}, usageText: () => '',
     request: async () => { throw new Error('down'); },
   });
-  assert.deepEqual(replies, { received: 0, scorable: 0 });
+  assert.deepEqual([replies.received, replies.scorable], [0, 0]);
+  assert.deepEqual(replies.checks, [
+    { label: 'First attempt correct', pass: null }, { label: 'Majority correct', pass: false },
+  ], 'a failed call is unscored, not silently a pass');
 });
 
 test('truncated prompt comparison replies are counted but excluded from scoring', async () => {
@@ -163,7 +256,7 @@ test('truncated prompt comparison replies are counted but excluded from scoring'
     record() {}, progress() {}, usageText: () => '',
     request: async () => ({ content: 'A', truncated: true }),
   });
-  assert.deepEqual(replies, { received: 3, scorable: 0 });
+  assert.deepEqual([replies.received, replies.scorable], [3, 0]);
 });
 
 test('tree graph uses its full budget on success and stops after a bad prune', async () => {
