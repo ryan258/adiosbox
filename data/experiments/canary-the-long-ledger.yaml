@@ -356,6 +356,191 @@ lab:
         T170 sale 15.11
       fields:
         expected: "2827.88"
+    - id: advanced-ledger-180
+      title: Advanced · The closing shift
+      input: |-
+        T01 sale 46.61
+        T02 refund T01
+        T03 void T02
+        T04 correct T01 to 19.07
+        T05 correct T01 to 45.05
+        T06 sale 23.30
+        T07 sale 18.74
+        T08 sale 53.47
+        T09 sale 21.95
+        T10 sale 10.40
+        T11 refund T08
+        T12 correct T01 to 17.55
+        T13 sale 18.56
+        T14 refund T10
+        T15 sale 49.37
+        T16 sale 56.02
+        T17 sale 18.02
+        T18 sale 45.33
+        T19 sale 7.39
+        T20 sale 18.88
+        T21 sale 28.08
+        T22 refund T16
+        T23 refund T06
+        T24 sale 51.48
+        T25 void T23
+        T26 sale 46.92
+        T27 sale 10.50
+        T28 sale 38.34
+        T29 sale 36.64
+        T30 sale 16.64
+        T31 correct T24 to 58.27
+        T32 refund T07
+        T33 sale 9.88
+        T34 correct T13 to 21.66
+        T35 sale 16.25
+        T36 sale 17.79
+        T37 sale 46.22
+        T38 refund T06
+        T39 refund T27
+        T40 correct T19 to 23.91
+        T41 refund T29
+        T42 sale 23.33
+        T43 void T22
+        T44 sale 14.88
+        T45 sale 44.25
+        T46 correct T36 to 53.03
+        T47 sale 19.12
+        T48 sale 31.11
+        T49 sale 45.77
+        T50 void T11
+        T51 sale 18.03
+        T52 sale 33.88
+        T53 sale 11.95
+        T54 sale 17.07
+        T55 sale 55.66
+        T56 sale 48.15
+        T57 sale 43.96
+        T58 sale 56.32
+        T59 sale 29.05
+        T60 sale 53.38
+        T61 refund T59
+        T62 void T14
+        T63 sale 28.61
+        T64 refund T18
+        T65 refund T36
+        T66 refund T49
+        T67 sale 5.33
+        T68 sale 58.81
+        T69 sale 59.96
+        T70 sale 36.64
+        T71 sale 38.98
+        T72 refund T47
+        T73 refund T56
+        T74 void T65
+        T75 refund T54
+        T76 sale 8.27
+        T77 void T38
+        T78 correct T33 to 30.18
+        T79 correct T16 to 10.32
+        T80 sale 49.22
+        T81 sale 24.39
+        T82 sale 11.10
+        T83 sale 11.57
+        T84 correct T76 to 17.58
+        T85 sale 6.60
+        T86 sale 16.61
+        T87 void T39
+        T88 correct T82 to 21.31
+        T89 refund T67
+        T90 refund T36
+        T91 sale 25.42
+        T92 sale 37.79
+        T93 sale 21.85
+        T94 refund T86
+        T95 refund T51
+        T96 sale 8.41
+        T97 sale 33.27
+        T98 sale 11.68
+        T99 sale 33.98
+        T100 correct T10 to 43.83
+        T101 sale 22.09
+        T102 sale 57.79
+        T103 sale 25.60
+        T104 sale 23.40
+        T105 sale 54.28
+        T106 sale 58.06
+        T107 void T66
+        T108 sale 37.57
+        T109 sale 40.43
+        T110 refund T16
+        T111 sale 30.75
+        T112 refund T37
+        T113 correct T10 to 17.98
+        T114 sale 28.32
+        T115 sale 59.92
+        T116 sale 28.97
+        T117 sale 53.22
+        T118 sale 58.64
+        T119 correct T52 to 14.36
+        T120 sale 39.67
+        T121 sale 26.99
+        T122 correct T93 to 7.47
+        T123 sale 6.76
+        T124 sale 21.79
+        T125 sale 12.57
+        T126 sale 38.13
+        T127 refund T124
+        T128 sale 17.99
+        T129 refund T49
+        T130 correct T60 to 23.88
+        T131 sale 37.20
+        T132 sale 55.54
+        T133 sale 41.90
+        T134 refund T26
+        T135 correct T128 to 28.05
+        T136 refund T52
+        T137 refund T06
+        T138 void T95
+        T139 sale 25.66
+        T140 sale 9.63
+        T141 sale 42.76
+        T142 sale 55.62
+        T143 refund T97
+        T144 correct T93 to 57.94
+        T145 correct T42 to 9.98
+        T146 sale 33.17
+        T147 sale 36.11
+        T148 void T75
+        T149 correct T33 to 52.18
+        T150 sale 25.24
+        T151 void T127
+        T152 sale 58.64
+        T153 sale 5.09
+        T154 sale 5.66
+        T155 sale 49.92
+        T156 void T94
+        T157 refund T28
+        T158 void T41
+        T159 refund T20
+        T160 void T73
+        T161 sale 26.00
+        T162 correct T17 to 42.44
+        T163 sale 33.39
+        T164 sale 34.24
+        T165 sale 55.68
+        T166 correct T86 to 27.79
+        T167 sale 14.15
+        T168 void T61
+        T169 sale 35.65
+        T170 sale 10.23
+        T171 sale 49.79
+        T172 sale 25.96
+        T173 sale 49.29
+        T174 sale 59.33
+        T175 sale 27.09
+        T176 sale 45.37
+        T177 correct T103 to 47.32
+        T178 sale 22.62
+        T179 correct T27 to 6.16
+        T180 refund T09
+      fields:
+        expected: "3147.22"
   samples:
     - title: What a trip looks like
       text: Attempts 1, 2, and 3 each answer 2385.06. Canary verdict · Tripped. 3 of 3 attempts matched the answer key.

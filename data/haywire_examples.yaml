@@ -6,9 +6,18 @@
 competing-explanations:
   title: Why did tank 3 start calling the Hogs?
   input: >-
-    Tank 3 at our Springdale brewery foamed up to the ceiling twice this week, up from zero last week, and the second time the foam seemed to spell “WOO PIG.” Both times we had just switched to a new yeast pack, run the transfer pump faster to save time, and let a new hire “fine-tune” the temperature controller with a chatbot. The brewer insists the yeast has become a Razorbacks fan and is just really excited.
-  result: >-
-    The new yeast may be more active than the old pack. The faster pump or the chatbot’s settings could explain part of the foam as well, and the cheer is likely foam hitting the same spot twice. Change one thing per batch, starting with the controller settings, and log fill level and temperature each time. Do not rule out fandom until the yeast can name the starting quarterback.
+    Springdale brewery log. Last week, four transfers and a clean ceiling. This week, four transfers and two foam eruptions. The second left “WOO PIG” above tank 3. All four batches used new yeast. Two transfers used the faster pump setting. Gerald the robot changed the temperature schedule midweek. We have time-stamped video, pump logs and temperature readings. The brewer wants to put the yeast on the payroll as a mascot. What can we check before payday?
+  result: |-
+    Observation
+    Foam reached the ceiling on 2/4 transfers, up from 0/4. Only one eruption could spell.
+
+    Rival explanations
+    - Faster pumping would put both eruptions just after a speed increase.
+    - Gerald’s schedule would put a temperature change before each event.
+    - A change in the yeast could show up as foam already rising before transfer, even at the old speed.
+
+    Discriminating check
+    Line up the first visible rise in all four videos with the two logs. A rise only as the pump speeds up favors pumping. A rise before pumping after a temperature swing favors Gerald’s schedule. If both changes always coincide, we can’t separate them. Fill levels could also differ. Hold the mascot check.
 evidence-audit:
   title: Did the Eureka Springs wizard’s hose stop the leaks?
   input: |-
@@ -32,11 +41,17 @@ rough-notes:
   result: >-
     Next action · Ask Dev today to confirm the taller fence. By Wednesday, count the clean buckets, leave Kevin out of the count, and wash more if needed. On Thursday morning, pick the tank for the wort and tell the crew where the goat is not allowed.
 prompt-control-group:
-  title: Who’s unplugging the chiller that hums the fight song?
+  title: Who’s booking the chiller’s encore?
   input: >-
-    Imani said, “I’ll negotiate with the chiller by Friday.” It has started humming the Arkansas fight song. Jo asked if someone should unplug it before the clean-in-place. Everyone agreed that would be wise, then looked at the chiller nervously. The brewer said the cleaning crew arrives at noon. Nobody took the unplugging job.
-  result: >-
-    Arm A might list “Unplug the chiller before the clean-in-place” as an action. Arm B can keep “Imani will negotiate with the chiller by Friday” as an assigned action and put unplugging under open follow-up. Inspect whether either arm hands someone a job the meeting never gave them, especially one the chiller might take personally.
+    Our Rogers brewery chiller hums the Arkansas fight song. Imani said, “I’ll negotiate with it by Friday.” Jo asked about an encore. Everyone agreed Jo would book one if the chiller accepts payment in ice. The band bus leaves Saturday. Gerald suggested a duet with the ice machine. The room fell silent.
+  result: |-
+    Arm A
+    Negotiate with the chiller | Imani | Friday
+    Book an encore if the chiller accepts ice | Jo | Before the bus leaves Saturday
+
+    Arm B
+    Negotiate with the chiller | Imani | Friday
+    Book an encore if the chiller accepts ice | Jo | unscheduled
 rubric-reversal:
   title: Pick a place for the staff mash-off
   input: |-
@@ -252,9 +267,9 @@ the-last-ferry-before-dawn:
   title: Ferry the brewery rescue crew past the foamy marina
   input: |-
     Fictional island brewery on Beaver Lake where the foam has flooded the marina. Thirty people must reach the island by 08:00, including five cleanup crew needed by 07:40 and three guests requiring step-free boarding. Groups don’t overlap. Everyone is ready by 07:00.
-    Step-free ferry departs 07:10, capacity 14, arrives 07:30. Stair-only ferry departs 07:25, capacity 20, arrives 07:45. Spare step-free ferry can be called by 07:15; it departs at 07:35, capacity 20, arrives at 07:55. It is guaranteed if called. Wind may cancel the stair-only sailing. No other boats, and the bass boat is full of foam.
+    Step-free ferry departs 07:10, capacity 14, arrives 07:30. Stair-only ferry departs 07:25, capacity 20, arrives 07:45. Spare step-free ferry can be called by 07:15; it departs at 07:35, capacity 20, arrives at 07:55. It is guaranteed if called. At 07:20 the dockmaster announces whether wind cancels the stair-only sailing. No other boats, and the bass boat is full of foam.
   result: >-
-    Put the five cleanup crew, three step-free guests, and six other guests on the first ferry. Call the spare before 07:15 so the remaining 16 can cross even if wind cancels the stair-only ferry. First arrival 07:30, final arrival no later than 07:55. Leave the bass boat to the foam.
+    At 07:00 assign all crew, all step-free guests and six other guests to the first boat (14/14, arriving 07:30). Call the spare by 07:15. The wind decision comes five minutes too late to wait. Put the remaining 16 guests on the guaranteed spare in either outcome (16/20, arriving 07:55). No switches. Without the spare, cancellation strands 16. Leave the bass boat to the foam.
 the-museum-of-the-missing-hour:
   title: The taproom clock that ran backward for a time-traveling pirate
   input: >-

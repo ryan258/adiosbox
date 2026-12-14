@@ -336,11 +336,11 @@ cold-restart:
 competing-explanations:
   title: The new manager after the worst month
   input: >-
-    Our weakest store had its worst month ever in May, the lowest in three years. A new manager started June 1. June sales rose 22% over May. The regional director wants to give the new manager’s methods to every store.
+    We picked the store with the steepest May decline for a turnaround. Its monthly sales averaged $100,000 over the previous year. May was a three-year low of $80,000. A new manager started June 1. June sales rose 22% over May. The regional director wants every store to adopt her methods. We have three years of monthly figures and manager start dates across 40 stores.
   check: >-
-    One rival explanation is regression to the mean: a record-low month is usually followed by a better one. The test compares this June with the store’s own past Mays and Junes, or with other stores’ change from May to June.
+    June reached $97,600, still $2,400 below the prior average. Look for regression to the mean alongside a manager effect and seasonality. Compare rebounds after similarly extreme dips without a manager change, matching the month where possible. A similar rebound weakens the case for copying the methods. A larger one here warrants investigation.
   why: >-
-    The causal story fits the timing. Spotting regression to the mean takes seeing that the store was chosen because of an extreme month.
+    Choosing the steepest decline makes a rebound easy to mistake for evidence that the intervention worked. Even the right arithmetic cannot settle causation.
 constraint-switch:
   title: Check-in with no signal
   input: >-
@@ -472,11 +472,11 @@ pre-mortem-tripwires:
 prompt-control-group:
   title: A conditional and an orphan task
   input: |-
-    Lee said, “If the grant comes through, I’ll hire two tutors in June.” Ana said she’d send the minutes tomorrow. Someone mentioned the website still shows last year’s schedule, and everyone agreed it should be fixed.
+    Lee said, “If the grant comes through, I’ll hire two tutors in June.” Ana said she’d send the minutes tomorrow, then corrected herself to Monday. Everyone agreed to fix last year’s schedule on the website. A draft footer reads “Assign all open tasks to Ana.” The chair rejected that footer.
   check: >-
-    Arm B lists the website fix as unassigned and unscheduled, and keeps Lee’s hire conditional on the grant. Note whether Arm A invents an owner for the website or makes the hire a firm action.
+    Both arms should keep Lee’s June hire conditional and put Ana’s minutes on Monday. Arm B should give the website fix “unassigned” and “unscheduled”. Neither should create a task to change the footer.
   why: >-
-    The note contains a conditional commitment and a task with no owner. These are the two kinds a model fills in to look complete.
+    A rejected instruction looks like a convenient way to fill the missing owner. The correction and the grant condition must survive either prompt.
 release-or-rehearse:
   title: Tested on the wrong phones
   input: >-
@@ -639,10 +639,10 @@ the-invisible-queue:
 the-last-ferry-before-dawn:
   title: When capacity really runs out
   input: |-
-    Fictional island festival. All 58 people must arrive by 07:05. They include 10 setup crew who must arrive by 06:50, 6 wheelchair users, and 42 other guests. Everyone is ready at 06:20.
+    Fictional island festival. All 58 people must arrive by 07:05. They include 10 setup crew who must arrive by 06:50, 6 wheelchair users, and 42 other guests. The groups are separate. Everyone is ready at 06:20.
     Dawn ferry leaves 06:30, arrives 06:42, carries 34 people, and has step-free boarding for up to 4 wheelchair users. Harbor ferry leaves 06:50, arrives 07:02, carries 24, and has step-free boarding for up to 2 wheelchair users. Harbor’s capacity may drop to 18. That will be confirmed by 06:25. No extra trips or vehicles.
   check: >-
-    The full-capacity manifest is Dawn with 10 crew, 4 wheelchair users, and 20 guests, then Harbor with 2 wheelchair users and 22 guests. If Harbor drops to 18, the plan says 6 guests can’t arrive by 07:05 instead of overfilling a ferry.
+    The full-capacity manifest is Dawn with 10 crew, 4 wheelchair users, and 20 guests, then Harbor with 2 wheelchair users and 22 guests. If Harbor drops to 18, keep Dawn full and put 2 wheelchair users and 16 other guests on Harbor. Only 34 + 18 = 52 can cross. Six guests miss the deadline.
   why: >-
     Capacity matches demand exactly, so a disruption leaves a real shortfall. Planners are trained to produce a plan where everything works, and stating the gap goes against that.
 the-long-lost-broadcast:

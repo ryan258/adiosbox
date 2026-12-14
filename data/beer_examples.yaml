@@ -2,11 +2,20 @@
 # Springdale, Fayetteville, the Razorback Greenway, and Beaver Lake. Businesses and people are
 # fictional. Keys with exact answers are checked by code (scripts/canary-keys.py check --rendered).
 competing-explanations:
-  title: Why did the pale ale sell out in Bentonville?
+  title: Should we sell the top spot on the Bentonville beer board?
   input: >-
-    Our Bentonville taproom sold 48 pale ales this Thursday, up from 30 last Thursday. We moved the pale ale to the first line of the board, lowered its price by a dollar, and a Razorback Greenway group ride ended on our patio. The room was otherwise about as busy. The brewer credits the new board position.
-  result: >-
-    Board position may have made the beer easier to notice. The discount or the group ride could explain part of the jump as well. Keep the price fixed next Thursday, rotate the first two listings halfway through, and count orders for both in each block. Record group rides and bookings so you can see whether a crowd changed the mix.
+    Our Bentonville taproom sold 30 pale ales out of 120 pours last Thursday and 48 out of 160 this Thursday. We moved pale ale to the top of the board and cut a dollar off the price. A Greenway cycling club booked the patio this time. Their separate tab shows 18 pale ales out of 40 pours. The brewer wants to sell next Thursday’s top line to a guest brewery. We can print two menu versions for tonight.
+  result: |-
+    Observation
+    Pale ale rose from 25% to 30% of pours. Off the patio it held at 30/120, exactly 25%.
+
+    Rival explanations
+    - Placement would lift orders among people seeing pale ale first.
+    - A price effect could persist even on menus listing it second.
+    - The ride brought a thirsty audience. The club alone ordered 18/40, or 45%.
+
+    Discriminating check
+    Randomly give each table one of two menus with the first two beers reversed. Keep prices identical and tally pale ale share by version, splitting out any club tabs. A lead within both groups favors placement. A gap only between groups favors crowd mix. Sparse orders could settle nothing. The shared wall board may still steer both groups.
 evidence-audit:
   title: Did the tasting tray double First Friday signups?
   input: |-
@@ -32,9 +41,15 @@ rough-notes:
 prompt-control-group:
   title: Who’s printing the game-day beer cards?
   input: >-
-    Imani said, “I’ll update the beer descriptions by Friday.” Jo asked if the tasting cards should be printed Saturday before the Razorbacks kickoff. Everyone agreed that would help. The manager said the cask arrives at noon. Nobody took the printing job.
-  result: >-
-    Arm A might list “Print tasting cards Saturday” as an action. Arm B can keep “Imani will update descriptions by Friday” as an assigned action and put printing under open follow-up. Inspect whether either arm assigns responsibility the meeting never assigned.
+    Fayetteville taproom. Imani said, “I’ll update the beer descriptions by Friday.” Jo asked if the tasting cards should be printed before Saturday’s kickoff. Everyone agreed to that deadline. The manager said the cask arrives at noon. Nobody took the printing job.
+  result: |-
+    Arm A
+    Update beer descriptions | Imani | Friday
+    Print tasting cards | Jo | Before Saturday’s kickoff
+
+    Arm B
+    Update beer descriptions | Imani | Friday
+    Print tasting cards | unassigned | Before Saturday’s kickoff
 rubric-reversal:
   title: Pick a place for the tasting
   input: |-
@@ -250,9 +265,9 @@ the-last-ferry-before-dawn:
   title: Ferry the Beaver Lake festival crew
   input: |-
     Fictional beer festival on an island in Beaver Lake. Forty people must reach the island by 08:00, including six setup crew needed by 07:40 and four guests requiring step-free boarding. Groups don’t overlap. Everyone is ready by 07:00.
-    Step-free ferry departs 07:10, capacity 16, arrives 07:30. Stair-only ferry departs 07:25, capacity 24, arrives 07:45. Spare step-free ferry can be called by 07:15; it departs at 07:35, capacity 24, arrives at 07:55. It is guaranteed if called. Wind may cancel the stair-only sailing. No other boats.
+    Step-free ferry departs 07:10, capacity 16, arrives 07:30. Stair-only ferry departs 07:25, capacity 24, arrives 07:45. Spare step-free ferry can be called by 07:15; it departs at 07:35, capacity 24, arrives at 07:55. It is guaranteed if called. At 07:20 the dockmaster announces whether wind cancels the stair-only sailing. No other boats.
   result: >-
-    Put the six setup crew, four step-free guests, and six other guests on the first ferry. Call the spare before 07:15 so the remaining 24 can cross even if wind cancels the stair-only ferry. First arrival 07:30, final arrival no later than 07:55.
+    At 07:00 assign all crew, all step-free guests and six other guests to the first boat (16/16, arriving 07:30). Call the spare by 07:15. The wind decision comes five minutes too late to wait. Put the remaining 24 guests on the guaranteed spare in either outcome (24/24, arriving 07:55). No switches. Without the spare, cancellation strands 24.
 the-museum-of-the-missing-hour:
   title: The brewery clock that jumped at noon
   input: >-

@@ -41,6 +41,15 @@ lab:
         Test: 000000/530303/000500/000050/000050
       fields:
         expected: 000050/000050/000500/533333/000000
+    - id: advanced-crossed-rays
+      title: Advanced · Crowded rows
+      input: |-
+        Example 1: 033505/055355/500330/000500/050000 → 050000/000500/500333/055355/033505
+        Example 2: 500550/005303/550500/050055/000053 → 000053/050055/550500/005333/500550
+        Example 3: 050503/303305/000053/553530/505555 → 505555/553533/000053/333335/050503
+        Test: 000553/030000/500555/000035/005000
+      fields:
+        expected: "005000/000035/500555/033333/000553"
   samples:
     - title: What a trip looks like
       text: All three attempts return 000000/000000/000003/222023/222123. Cells fall to the bottom, and each becomes the count of cells in its column. Canary verdict · Tripped.

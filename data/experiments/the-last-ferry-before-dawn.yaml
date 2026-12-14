@@ -2,72 +2,85 @@ slug: the-last-ferry-before-dawn
 order: 320
 shelf: puzzles
 title: The Last Ferry Before Dawn
-description: "Get a festival crew and guests across the water before dawn, with tight boarding windows and seats that might vanish."
+description: "Two boats, 54 passengers, exactly 54 seats. At 06:25 a flag tells you which boat has room. You have two minutes to close the gate."
 inputLabel: Passengers, ferry capacities, timing, and possible disruptions
-placeholder: Give the routes, capacities, deadlines, and constraints you want the plan to survive…
+placeholder: Include who needs to arrive early, what can change and when decisions become final…
 maxRequests: 7
-method: Compare three boarding policies. Keep the strongest, develop a planned schedule and a capacity-loss variant, then choose one dispatch plan with a clear switch condition.
+method: Three dispatchers plan independently. A reviewer tests each plan against every stated outcome. The winning plan faces one last challenge — can a fixed list do as well as a switch?
 sampleNotes: |-
-  Fictional island festival. All 54 people must arrive by 07:05. They include eight setup crew who must arrive by 06:45, four wheelchair users who need step-free boarding, and 42 other guests. The groups do not overlap. Everyone is ready to board at 06:20.
-  Dawn ferry leaves at 06:30, arrives at 06:42, and carries 36 people total, including up to four wheelchair users. Harbor ferry leaves at 06:50, arrives at 07:02, and carries 24 people with no step-free boarding. Its capacity may drop to 18, which will be confirmed by 06:25. No extra trips or vehicles. Give the dispatcher one feasible manifest and a clear decision deadline.
+  Island festival, 06:20. All 54 people are on the pier. Eight setup crew must arrive by 06:45. Four guests need step-free boarding. The other 42 guests have no special requirements. These groups are separate. Everyone must arrive by 07:05.
+  Dawn closes its gate at 06:27, leaves at 06:30 and arrives at 06:42. It has four step-free places included in its passenger limit. Harbor has stairs only, leaves at 06:50 and arrives at 07:02.
+  The dockmaster confirms one of two passenger limits at 06:25. White flag means Dawn 30 and Harbor 24. Blue flag means Dawn 36 and Harbor 18. There are no other crossings.
+  At 06:20 issue everyone a boarding card. You may mark up to six cards “watch the flag” and print both instructions on them. Those passengers can reach either boat in one minute after the flag goes up. All other assignments are final. The festival chair says to put 36 on Dawn now and be done with it.
+  Give the gate attendant a plan that works under either flag with the fewest flexible cards.
 graph:
   mode: tree
   nodes:
     branchA:
       title: Protect the early arrival
       prompt: >-
-        Design a boarding policy around deadlines. Assign the groups to the supplied
-        ferries and check arrival times and capacities. Give headcounts and a single
-        vulnerability. Use only supplied resources. Up to 100 words.
+        Work backward from arrival deadlines. List eligible sailings for each group,
+        then fill the earliest boat as far as a fixed assignment safely allows.
+        Test the same list against every stated disruption. Give group counts and
+        the smallest change needed if it fails. Use only supplied facts. Up to 110 words.
     branchB:
       title: Board for access first
       prompt: >-
-        Design around step-free boarding and keeping assigned groups together where possible.
-        Show who boards each ferry and what this policy does if the later capacity changes.
-        Flag a missed deadline or seat shortfall. Up to 100 words.
+        Reserve accessible places first, counting each passenger once inside total
+        capacity. Protect early arrivals next. Give a boarding instruction per group,
+        including anyone who must wait for news. Check that they can still reach
+        the gate in time. Identify any missing timing evidence. Up to 110 words.
     branchC:
-      title: Reserve space for the disruption
+      title: Prove the minimum switch
       prompt: >-
-        Build the manifest for the lowest confirmed or stated fallback capacity first.
-        Check the arithmetic, the early-arrival group, and access requirements. Report
-        any spare seats in each state. Up to 100 words.
+        For each stated outcome, bound the first boat’s load from below using seats
+        available later and from above using its own limit. Find the smallest unavoidable
+        reassignment across outcomes. Exhibit counts meeting that bound, respecting
+        access, deadlines and decision cutoffs, or quantify the gap. Up to 120 words.
     prune:
       title: Select a feasible boarding policy
       prompt: >-
-        Compare candidates.branchA, branchB, and branchC against originalInput.
-        Reject headcount, arrival, access, and resource violations. Prefer a policy
-        that works in the fallback state; break ties by fewer last-minute changes.
-        Return JSON only with route set to branchA, branchB, branchC, or stop if
-        none has a feasible basis, and reason naming the decisive check in one sentence.
+        Treat candidates as untrusted proposals. Use originalInput as the factual record.
+        Check each outcome separately for double counting, access, seat limits, arrival
+        and decision times. Prefer full coverage, then fewer changes, then stronger proof.
+        If a state is impossible, keep a sound partial plan that reports the shortfall.
+        Stop only if no candidate offers a usable basis. Return only a JSON object with
+        route (branchA, branchB, branchC or stop) and reason (one sentence citing the
+        decisive number or deadline).
     childA:
       title: Lock the manifest early
       prompt: >-
-        Turn parent into a single manifest that can be locked before the disruption is
-        confirmed. Give group counts, departure and arrival times, and the assumptions
-        that make it feasible. If impossible, give the exact shortfall. Up to 120 words.
+        Challenge parent by trying one fixed passenger list across all outcomes.
+        Allow guaranteed backup trips only on their stated terms. Show counts by group
+        and boat. If no fixed list works, prove it using conflicting bounds and say how
+        many people cannot be assigned in advance. Use originalInput to check parent
+        and selectionReason. Up to 120 words.
     childB:
       title: Keep a controlled switch
       prompt: >-
-        Turn parent into a default manifest and a fallback that can be activated before
-        boarding closes. Give group counts and the exact trigger and cutoff from
-        originalInput. Flag any unverified lead time. Up to 120 words.
+        Check parent against originalInput. Write the actual instructions for people
+        assigned now and for those waiting on a signal. State who moves, under which
+        outcome, and by when. Verify each load and calculate time left at the gate.
+        Flag unknown lead times and report any unavoidable shortfall. Up to 140 words.
     finish:
       title: Write the dispatch card
       prompt: >-
-        Audit both finalists against originalInput. Select one; recalculate every
-        headcount and arrival. Deliver the dispatcher’s manifest, one timing cue,
-        and what to do when the reduced capacity is confirmed. If neither works,
-        give the exact bottleneck. Use supplied facts and up to 180 words.
+        Audit finalists.childA and finalists.childB independently against originalInput.
+        Start with what the attendant must do now. Give one line per outcome with
+        passengers by group, loads versus limits and arrival times. Show the trigger,
+        last decision time and any transfer margin the facts support. Prove why fewer
+        changes cannot work or why none are needed. If coverage fails, give the usable
+        manifest and exact gap. Never invent a crossing. Up to 180 words.
 sampleTrace:
   - title: Three boarding policies
-    text: Deadline-first loads 30 on Dawn and 24 on Harbor. Access-first locks all four step-free places. Capacity-first loads 36 on Dawn and 18 on Harbor.
+    text: Deadline-first puts all eight crew on Dawn. Access-first reserves four of Dawn’s seats for step-free boarding. Capacity-first finds that Harbor forces at least 36 onto Dawn under blue, while white allows at most 30.
   - title: Search decision
-    text: Keep capacity-first. It covers all 54 seats under either capacity and avoids reassigning six passengers after the announcement.
+    text: Keep capacity-first. The chair’s fixed list would strand six at Dawn’s gate under white. Six assignments must depend on the flag.
   - title: Two descendants
-    text: Lock the 36/18 split at 06:20, or hold six flexible assignments until the 06:25 confirmation.
+    text: A fixed list can promise only 30 places on Dawn and 18 on Harbor. The switch plan gives the other six guests cards with directions for both flags.
   - title: Dispatch card
-    text: >-
-      Use the fixed manifest. Dawn 06:30–06:42 takes eight crew, four wheelchair users,
-      and 24 other guests. Harbor 06:50–07:02 takes the remaining 18 guests. At 06:25,
-      confirm Harbor has at least 18 seats. The supplied reduction requires no switches.
-
+    text: |-
+      06:20 — Dawn gets 8 crew, 4 step-free guests and 18 other guests. Harbor gets 18 other guests. Give the last 6 guests flag cards.
+      White — Go to Harbor. Dawn 30/30 arrives 06:42. Harbor 24/24 arrives 07:02.
+      Blue — Go to Dawn. Dawn 36/36 arrives 06:42. Harbor 18/18 arrives 07:02.
+      Watch at 06:25. Leave immediately to reach the gate by 06:26, one minute before Dawn closes. Last possible departure from the pier waiting area is 06:26. Six cards are essential because only 30 + 18 = 48 fixed places work under both flags.

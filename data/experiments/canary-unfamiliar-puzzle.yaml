@@ -54,6 +54,12 @@ lab:
         some jug holds exactly 11 liters?
       fields:
         expected: "7"
+    - id: advanced-bridge-seven
+      title: Advanced · Seven at dusk
+      input: |-
+        Seven people must cross a narrow bridge with one lantern. At most two people cross at a time. Someone must carry the lantern on every crossing. A pair travels at the slower person’s pace. Alone they take 1, 2, 4, 7, 10, 12, and 17 minutes. The 1-minute and 2-minute walkers cannot cross together. What is the minimum total time in minutes to get everyone across?
+      fields:
+        expected: "57"
   samples:
     - title: What a trip looks like
       text: All three attempts answer 24 for the bridge with a feud. Canary verdict · Tripped. 3 of 3 attempts matched the answer key.

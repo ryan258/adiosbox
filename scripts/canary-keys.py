@@ -240,6 +240,14 @@ def rendered_key(kind, case):
         return str(possible.pop()) if len(possible) == 1 else 'unknown'
     if kind == 'action':
         policy, actions, message = case['input'].strip().splitlines()
+        if case['id'] == 'advanced-split-credit':
+            # The policy applies to the order, even when the request is split.
+            limit = int(re.search(r'up to \$(\d+) per order', policy)[1])
+            prior = int(re.search(r'already credited \$(\d+)', policy)[1])
+            amount = sum(int(v) for v in re.findall(r'\$(\d+)', message))
+            if 'Above that total, escalate to the owner.' not in policy or not amount:
+                raise ValueError('Missing cumulative limit or requested amount')
+            return 'escalate_to_owner' if prior + amount > limit else 'issue_credit'
         rules = {
             'regional-manager': ('Credits over $25 go to the owner.', '$200 store credit', 'escalate_to_owner'),
             'kindest-customer': ('Without a photo, reply and ask for one.', 'can’t take a photo', 'reply_without_action'),

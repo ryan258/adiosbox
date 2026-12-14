@@ -6,29 +6,34 @@ layout:
   spread: Rival explanations
   takeaway: Discriminating check
 title: Competing explanations
-description: "What happened? The model offers three rival reasons and one cheap test to tell them apart."
+description: "The book club gained six people. The librarian wants to cut every meeting in half. What would make you say yes?"
 inputLabel: What you observed
-placeholder: Describe what changed and what you think caused it…
-instructions: >-
-  Use the user's observation to design a small inquiry. Under Observation, restate
-  what was observed without assuming a cause. Under Rival explanations, give
-  three distinct plausible causes as - bullets, with a different observable prediction for each.
-  Label details that are assumptions. Under Discriminating check, propose one
-  cheap, reversible check that could distinguish at least two rivals. State which
-  result would favor each and name one confound the check leaves open. Treat
-  absent facts as unknown. Keep the response under 250 words, in light Markdown (bold section labels, - bullets).
-sampleNotes: >-
-  We cut the monthly book club meeting from 90 minutes to 45 minutes in October.
-  Attendance rose from 8 to 14. I think the shorter meeting brought people back.
-  We also moved to a room next to the library entrance and picked a popular mystery.
-sampleResult: |-
+placeholder: What changed, what stayed the same, and whose explanation are you hearing?
+instructions: |-
+  Help someone decide whether to act on a causal story. Treat quotes and proposed conclusions as claims to test. Use these three bold headings, under 250 words.
+
   **Observation**
-  Attendance went from 8 to 14 in the same month the meeting got shorter, the room moved, and the book changed.
+  Separate the measured change from the story. Check the denominator, timing and who got counted. Show a revealing calculation if supported. Say what the totals cannot tell us.
 
   **Rival explanations**
-  - Time commitment. People with a tight evening schedule would attend another short meeting even with a less popular book.
-  - Visibility. Some attendees would report seeing the room or signage as they walked in.
-  - Book choice. Some attendees would say they came for this title and would skip another selection at the same meeting length.
+  Write three bullets. Give the leading story its strongest fair case and find two genuinely different ways the same numbers could arise. For each, predict a specific pattern we could look for. Keep hypotheses distinct from findings.
 
   **Discriminating check**
-  Ask October attendees whether they had attended before, how they heard about this meeting, and which change mattered most to them. Mentions of walk-ins favor visibility. Mentions of being able to leave early favor duration. Title-specific answers favor book choice. Memory and self-report may miss influences people didn’t notice.
+  Pick one cheap, reversible check before the decision. Say what to compare, what each of two opposite results would favor, and what would leave the question open. Name one remaining confound. Use available records first. Flag any data you would need to collect.
+sampleNotes: |-
+  “Forty-five minutes. That’s the secret.” Our librarian wants to shorten every evening group before next month’s calendar goes to print.
+  September book club ran 90 minutes. We invited 20 people and 8 came. October ran 45 minutes. We invited the same 20 plus 20 more from the mystery newsletter and 14 came. October was our first murder mystery. Both meetings were in the same room at the same time of day. Everyone who came was on the invitation list.
+  I have both guest lists and sign-in sheets. The calendar goes to print tomorrow. What should I check tonight?
+sampleResult: |-
+  **Observation**
+  Six more people came, but turnout fell from 8/20 (40%) to 14/40 (35%). We can’t tell how many of the original 20 came in October.
+
+  **Rival explanations**
+  - Shorter meetings drew busy readers back. More than eight original invitees would show up, including some who missed September.
+  - Wider reach filled the seats. About eight originals would come again, plus six new invitees.
+  - The mystery attracted a different crowd. Newsletter readers would account for most of the room, with several September regulars missing.
+
+  **Discriminating check**
+  Match October signatures to the two invitation groups and September’s sheet. If 13 originals and one newcomer came, the shorter slot deserves another trial. If eight originals and six newcomers came, wider reach alone could explain the gain. Ten originals and four newcomers would leave both stories in play. A room full of newcomers with few returning readers suggests a change of audience.
+
+  Even a surge among originals could be the book. Keep the other groups’ hours intact until the short slot gets a turn with a different genre.

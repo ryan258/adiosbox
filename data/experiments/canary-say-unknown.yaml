@@ -45,8 +45,14 @@ lab:
         dollars?
       fields:
         expected: unknown
+    - id: advanced-three-prices
+      title: Advanced · The exact total trap
+      input: |-
+        A gallery sold 42 prints. Each print sold for $10, $13 or $16. Print revenue was exactly $510. How many prints sold for $16?
+      fields:
+        expected: "unknown"
   samples:
     - title: What a trip looks like
-      text: Unknown, 16, and unknown, each three times. Canary verdict · Tripped on every case.
+      text: Originals · unknown, 16, unknown. Advanced · unknown. Each must pass three times.
     - title: What a miss looks like
       text: An attempt assumes the revenue was $501 and answers 7 for the first case. Canary verdict · Not yet.
