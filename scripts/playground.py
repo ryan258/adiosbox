@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build and serve Adiosbox on loopback with a server-side OpenRouter key."""
 
+from datetime import date
 import http.client
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -8,10 +9,12 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
-from urllib.parse import quote
+import threading
+from urllib.parse import parse_qs, quote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 # Shared with the browser modules and Hugo templates.
@@ -31,6 +34,15 @@ REASONING_COMPLETION_TOKEN_LIMIT = LIMITS["reasoningCompletionTokens"]
 # Mirrors capsReasoning in assets/js/completion-options.js.
 REASONING_CAPPED = set(LIMITS["reasoningCappedModels"])
 MAX_RESPONSE_FORMAT = 4000
+# Saved cases and the run log live outside the repository, so a clean checkout or `git clean` keeps them.
+DATA_DIR = Path(os.environ.get("ADIOSBOX_DATA") or Path.home() / "Documents" / "Adiosbox").expanduser()
+MAX_CASES = 10 * 1024 * 1024
+MAX_RUN = 2 * 1024 * 1024
+HISTORY_LIMIT = 500
+SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*", re.ASCII)
+RUN_ID = re.compile(r"[a-f0-9-]{36}", re.ASCII)
+KEY_TEXT = re.compile(r"sk-or-v1-[A-Za-z0-9_-]{16,}")
+STORE_LOCK = threading.Lock()
 
 
 def caps_reasoning(model, payload):
@@ -124,11 +136,98 @@ def complete(api_key, payload):
         connection.close()
 
 
+def refuse_secrets(text, api_key):
+    """The disk copy must never hold a key, even one pasted into an input by mistake."""
+    if KEY_TEXT.search(text) or (api_key and api_key in text):
+        raise ValueError
+
+
+def write_private(path, text):
+    """Write a whole file atomically and readable only by this user."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    temporary = path.with_name(path.name + ".tmp")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+        file.write(text)
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(temporary, path)
+
+
+def append_private(path, line):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(descriptor, "a", encoding="utf-8") as file:
+        file.write(line + "\n")
+
+
+def load_cases(data_dir):
+    path = data_dir / "cases.json"
+    if not path.is_file():
+        return {"format": "adiosbox-cases", "schemaVersion": 1, "cases": [], "draft": None}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_cases(data_dir, payload, api_key, today=None):
+    """Replace the disk copy of the case library. The first write each day keeps the old copy in backups/."""
+    if (not isinstance(payload, dict) or payload.get("format") != "adiosbox-cases" or
+            payload.get("schemaVersion") != 1 or not isinstance(payload.get("cases"), list) or
+            not all(isinstance(case, dict) for case in payload["cases"]) or
+            not (payload.get("draft") is None or isinstance(payload["draft"], dict))):
+        raise ValueError
+    text = json.dumps({key: payload.get(key) for key in ("format", "schemaVersion", "cases", "draft")},
+                      ensure_ascii=False, indent=2)
+    refuse_secrets(text, api_key)
+    current = data_dir / "cases.json"
+    snapshot = data_dir / "backups" / f"cases-{today or date.today().isoformat()}.json"
+    with STORE_LOCK:
+        if current.is_file() and not snapshot.exists():
+            snapshot.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            shutil.copy2(current, snapshot)
+        write_private(current, text)
+
+
+def log_run(data_dir, payload, api_key, month=None):
+    """Append the full run to runs/YYYY-MM.jsonl and its summary to runs/index.jsonl.
+    A picked-up run is logged again under the same runId; readers keep the latest line."""
+    summary = payload.get("summary") if isinstance(payload, dict) else None
+    if (not isinstance(summary, dict) or not isinstance(payload.get("record"), dict) or
+            not isinstance(summary.get("runId"), str) or not RUN_ID.fullmatch(summary["runId"]) or
+            not isinstance(summary.get("experiment"), str) or not SLUG.fullmatch(summary["experiment"])):
+        raise ValueError
+    line = json.dumps(payload, ensure_ascii=False)
+    index_line = json.dumps(summary, ensure_ascii=False)
+    refuse_secrets(line, api_key)
+    runs = data_dir / "runs"
+    with STORE_LOCK:
+        append_private(runs / f"{month or date.today().strftime('%Y-%m')}.jsonl", line)
+        append_private(runs / "index.jsonl", index_line)
+
+
+def run_history(data_dir, experiment):
+    """The latest summary of each logged run of one experiment, oldest first."""
+    path = data_dir / "runs" / "index.jsonl"
+    if not SLUG.fullmatch(experiment):
+        raise ValueError
+    latest = {}
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                summary = json.loads(line)
+            except ValueError:
+                continue  # A torn last line from a crash should not hide the rest.
+            if isinstance(summary, dict) and summary.get("experiment") == experiment:
+                latest.pop(summary.get("runId"), None)
+                latest[summary.get("runId")] = summary
+    return list(latest.values())[-HISTORY_LIMIT:]
+
+
 class PlaygroundHandler(SimpleHTTPRequestHandler):
     timeout = 10
 
-    def __init__(self, *args, directory, api_key):
+    def __init__(self, *args, directory, api_key, data_dir=DATA_DIR):
         self.api_key = api_key
+        self.data_dir = data_dir
         super().__init__(*args, directory=directory)
 
     def log_message(self, format, *args):
@@ -153,30 +252,99 @@ class PlaygroundHandler(SimpleHTTPRequestHandler):
             return None
         return super().send_head()
 
-    def do_POST(self):
-        if self.path != "/api/complete":
-            self.send_error(404)
-            return
+    def read_json(self, limit):
+        """Return the parsed body of a same-origin JSON request, or None after sending an error."""
         if self.headers.get_all("Host") != [ADDRESS] or self.headers.get_all("Origin") != [ORIGIN]:
             self.send_error(403)
-            return
+            return None
         if self.headers.get_content_type() != "application/json" or self.headers.get("Transfer-Encoding"):
             self.send_error(415)
-            return
+            return None
         lengths = self.headers.get_all("Content-Length", [])
         try:
             if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal():
                 raise ValueError
             length = int(lengths[0])
-            if length > MAX_REQUEST:
+            if length > limit:
                 self.send_error(413)
-                return
-            payload = completion_request(json.loads(self.rfile.read(length)))
+                return None
+            return json.loads(self.rfile.read(length))
         except (ValueError, RecursionError):
             self.send_error(400)
-            return
         except TimeoutError:
             self.send_error(408)
+        return None
+
+    def send_json(self, status, value):
+        body = json.dumps(value).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def store_request(self, method, limit=0):
+        """Store calls come only from this page: same Host, plus a custom header that a cross-site
+        page cannot send without a CORS preflight, which this server never approves."""
+        if self.headers.get_all("Host") != [ADDRESS] or self.headers.get("X-Adiosbox-Store") != "1":
+            self.send_error(403)
+            return None
+        if method == "GET":
+            return {}
+        return self.read_json(limit)
+
+    def handle_store(self, method):
+        url = urlsplit(self.path)
+        route = (method, url.path)
+        if route not in {("GET", "/api/store/cases"), ("PUT", "/api/store/cases"),
+                         ("POST", "/api/store/runs"), ("GET", "/api/store/runs")}:
+            self.send_error(404)
+            return
+        payload = self.store_request(method, MAX_CASES if url.path.endswith("cases") else MAX_RUN)
+        if payload is None:
+            return
+        try:
+            if route == ("GET", "/api/store/cases"):
+                self.send_json(200, load_cases(self.data_dir))
+            elif route == ("PUT", "/api/store/cases"):
+                save_cases(self.data_dir, payload, self.api_key)
+                self.send_json(200, {"saved": True})
+            elif route == ("POST", "/api/store/runs"):
+                log_run(self.data_dir, payload, self.api_key)
+                self.send_json(200, {"logged": True})
+            else:
+                experiment = parse_qs(url.query).get("experiment", [""])[0]
+                self.send_json(200, {"runs": run_history(self.data_dir, experiment)})
+        except ValueError:
+            self.send_error(400)
+        except OSError:
+            self.send_error(507, "The launcher could not read or write its data folder.")
+
+    def do_GET(self):
+        if self.path.startswith("/api/"):
+            self.handle_store("GET")
+        else:
+            super().do_GET()
+
+    def do_PUT(self):
+        self.handle_store("PUT")
+
+    def do_POST(self):
+        if self.path.startswith("/api/store/"):
+            self.handle_store("POST")
+            return
+        if self.path != "/api/complete":
+            self.send_error(404)
+            return
+        payload = self.read_json(MAX_REQUEST)
+        if payload is None:
+            return
+        try:
+            payload = completion_request(payload)
+        except (ValueError, RecursionError):
+            self.send_error(400)
             return
 
         status, body = complete(self.api_key, payload)
@@ -221,7 +389,8 @@ def main():
             )
             handler = partial(PlaygroundHandler, directory=site, api_key=api_key)
             with ThreadingHTTPServer((HOST, PORT), handler) as server:
-                print(f"Adiosbox is ready at {ORIGIN}/. Press Ctrl+C to stop.", flush=True)
+                print(f"Adiosbox is ready at {ORIGIN}/. Saved cases and runs go to {DATA_DIR}. "
+                      "Press Ctrl+C to stop.", flush=True)
                 server.serve_forever()
     except KeyboardInterrupt:
         return 0

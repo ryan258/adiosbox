@@ -1,5 +1,6 @@
 import limits from '../limits.json' with { type: 'json' };
 import { graphLabModes, isRunBusy } from './run-state.js';
+import { hasDiskStore, loadDiskCases, saveDiskCases } from './store.js';
 
 const prefix = 'adiosbox.case.1.';
 const draftKey = 'adiosbox.draft.1';
@@ -107,8 +108,40 @@ export function setupCases(experiments, model, openExperiment) {
   const draftOpen = get('draft-open');
   const draftStatus = get('draft-status');
   const quickDraft = get('draft-quick-open');
+  const diskStatus = get('case-disk-status');
   let records = [];
   let saving;
+  // The browser copy stays the working copy; every change is mirrored to the launcher's data folder.
+  // Mirroring waits until missing cases are restored from disk, so a cleared browser cannot wipe the disk copy.
+  let diskReady = false;
+  let mirrorTimer;
+  let restoredNote = '';
+
+  function mirror() {
+    if (!hasDiskStore()) return;
+    clearTimeout(mirrorTimer);
+    if (!diskReady) return;
+    mirrorTimer = setTimeout(async () => {
+      try {
+        const draft = keepDraft.checked ? readDraft() : null;
+        await saveDiskCases({ format, schemaVersion, cases: readCases(), draft: draft || null });
+        show(diskStatus, `${restoredNote}Disk copy saved at ${new Date().toLocaleTimeString()}.`);
+        restoredNote = '';
+      } catch (error) {
+        show(diskStatus, `Saved in this browser only. ${error.message}`, true);
+      }
+    }, 400);
+  }
+
+  function write(key, value) {
+    localStorage.setItem(key, value);
+    mirror();
+  }
+
+  function erase(key) {
+    localStorage.removeItem(key);
+    mirror();
+  }
 
   function openLibraryFromLink() {
     if (window.location.hash === '#saved-cases') library.open = true;
@@ -240,7 +273,7 @@ export function setupCases(experiments, model, openExperiment) {
           return;
         }
       }
-      localStorage.setItem(prefix + record.id, JSON.stringify(record));
+      write(prefix + record.id, JSON.stringify(record));
     } catch {
       show(saveStatus, 'The browser could not save this case. Check storage access or export older cases to free space.', true);
       return;
@@ -323,7 +356,7 @@ export function setupCases(experiments, model, openExperiment) {
         expected: experiment.dataset.caseExpected || '',
         revision: revisionFor(experiment), graphRevision: graphRevisionFor(experiment),
       });
-      localStorage.setItem(draftKey, JSON.stringify(record));
+      write(draftKey, JSON.stringify(record));
       draftOpen.disabled = false;
       quickDraft.hidden = false;
       const message = `Latest draft · ${record.name}`;
@@ -335,10 +368,10 @@ export function setupCases(experiments, model, openExperiment) {
 
   keepDraft.addEventListener('change', () => {
     try {
-      if (keepDraft.checked) localStorage.setItem(draftSetting, 'yes');
+      if (keepDraft.checked) write(draftSetting, 'yes');
       else {
         localStorage.removeItem(draftSetting);
-        localStorage.removeItem(draftKey);
+        erase(draftKey);
       }
       refreshDraft();
     } catch {
@@ -361,7 +394,7 @@ export function setupCases(experiments, model, openExperiment) {
     try {
       const draft = readDraft();
       if (draft) {
-        localStorage.setItem(draftKey, JSON.stringify(cleanCase({ ...draft, model: model.value, savedAt: Date.now() })));
+        write(draftKey, JSON.stringify(cleanCase({ ...draft, model: model.value, savedAt: Date.now() })));
         refreshDraft();
       } else {
         const current = experiments.find(experiment => !experiment.hidden);
@@ -399,7 +432,7 @@ export function setupCases(experiments, model, openExperiment) {
     const record = selectedCase();
     if (!record || !window.confirm(`Delete the saved case “${record.name}” from this browser?`)) return;
     try {
-      localStorage.removeItem(prefix + record.id);
+      erase(prefix + record.id);
       refresh('');
       show(libraryStatus, `Deleted ${record.name}.`);
     } catch {
@@ -434,14 +467,14 @@ export function setupCases(experiments, model, openExperiment) {
       for (const record of cases) {
         const key = prefix + record.id;
         if (localStorage.getItem(key) !== null) continue;
-        localStorage.setItem(key, JSON.stringify(record));
+        write(key, JSON.stringify(record));
         added.push(key);
       }
       refresh();
       const count = added.length;
       show(libraryStatus, `Imported ${count} new ${count === 1 ? "case" : "cases"}. Existing copies were kept.`);
     } catch (error) {
-      for (const key of added) localStorage.removeItem(key);
+      for (const key of added) erase(key);
       show(libraryStatus, `Import stopped. ${error.message}`, true);
     }
   });
@@ -452,4 +485,36 @@ export function setupCases(experiments, model, openExperiment) {
   });
   refresh();
   refreshDraft();
+  restoreFromDisk();
+
+  // Add disk cases this browser lacks. Browser copies win, since they are the newest edits.
+  async function restoreFromDisk() {
+    if (!hasDiskStore()) return;
+    let restored = 0;
+    try {
+      const disk = await loadDiskCases();
+      for (const value of Array.isArray(disk?.cases) ? disk.cases : []) {
+        try {
+          const record = cleanCase(value);
+          if (localStorage.getItem(prefix + record.id) !== null) continue;
+          localStorage.setItem(prefix + record.id, JSON.stringify(record));
+          restored += 1;
+        } catch {
+          // Skip an entry that no longer validates; the dated backups still hold it.
+        }
+      }
+      if (disk?.draft && localStorage.getItem(draftKey) === null) {
+        localStorage.setItem(draftKey, JSON.stringify(cleanCase(disk.draft)));
+        localStorage.setItem(draftSetting, 'yes');
+      }
+      diskReady = true;
+      refresh();
+      refreshDraft();
+      if (restored) restoredNote = `Restored ${restored} saved ${restored === 1 ? 'case' : 'cases'} from the disk copy. `;
+      mirror();
+    } catch (error) {
+      // Without a readable disk copy, mirroring stays off so it cannot overwrite what is on disk.
+      show(diskStatus, `The disk copy is unavailable, so cases are saved in this browser only. ${error.message}`, true);
+    }
+  }
 }

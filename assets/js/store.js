@@ -1,0 +1,22 @@
+// The local launcher keeps a disk copy of saved cases and a run log (scripts/playground.py).
+// Hosted builds have no launcher, so nothing here runs there and nothing persists.
+export const hasDiskStore = () => Boolean(globalThis.document?.body.hasAttribute('data-local-openrouter'));
+
+async function call(method, path, body) {
+  const headers = { 'X-Adiosbox-Store': '1' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const response = await fetch(path, {
+    method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+  });
+  if (!response.ok) throw new Error(response.status === 507
+    ? 'The launcher could not write its data folder.'
+    : `The launcher answered ${response.status}. Restart it if you just updated Adiosbox.`);
+  return response.json();
+}
+
+export const loadDiskCases = () => call('GET', '/api/store/cases');
+export const saveDiskCases = payload => call('PUT', '/api/store/cases', payload);
+export const logRun = entry => call('POST', '/api/store/runs', entry);
+export const runHistory = slug => call('GET', `/api/store/runs?experiment=${encodeURIComponent(slug)}`)
+  .then(({ runs }) => runs);
