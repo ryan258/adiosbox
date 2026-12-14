@@ -2,11 +2,11 @@
 
 Ryan's AI playground is a shelf catalog of small experiments. Try a single prompt, compare two prompts or facts, run a two-step chain, or follow a branching LangGraph run. Every experiment has a share link, a written sample, and a beer-themed example you can read without a key. Open **Beer example** inside any workbench to see the input and written result, then load it when you want to try it. Open **Canary** for a harder case built to break that technique today, with a pass check you can read in the result. Open **Brewery mishap** for a funny case of the brewery going haywire, shaped like the beer example. The Run and Pick-up actions show their own model picks and base call budgets. Free models can send up to two additional automatic retries per run.
 
-New to it? Read [the ELI5 handbook](docs/eli5-handbook.md) first, then grab a ready-to-paste input from [Copy-and-paste examples](docs/copy-paste-examples.md). Start with [The Missing Manual](docs/the-missing-manual.md) for a walkthrough or [101 Ways to Use Adiosbox](docs/101-ways-to-use-this-project-for-fun-and-profit.md) for ideas. See [Agent companies: where they stand](docs/agent-companies-reality.md) for the evidence behind the reality-check shelf and [Canaries in the coal mine](docs/canaries-in-the-coal-mine.md) for how to run and log the scored canaries.
+New to it? Read in this order: [the ELI5 handbook](docs/eli5-handbook.md), [The Missing Manual](docs/the-missing-manual.md) for a walkthrough, [Copy-and-paste examples](docs/copy-paste-examples.md) for ready-to-paste inputs, and [101 ways to use Adiosbox for fun, growth, and profit](docs/101-ways-to-use-this-project-for-fun-growth-and-profit.md) for ideas. See [Agent companies: where they stand](docs/agent-companies-reality.md) for the evidence behind the reality-check shelf and [Canaries in the coal mine](docs/canaries-in-the-coal-mine.md) for how to run and log the scored canaries.
 
 ## Run locally
 
-Use Hugo 0.168.0, Python 3, and Node.js 22. Install the pinned browser dependency once from this folder:
+Use Python 3, Node.js 22, and Hugo. CI pins Hugo 0.168.0, and newer versions work locally. `npm run check` warns when your local Hugo version differs. Install the pinned browser dependency once from this folder:
 
 ```sh
 npm ci --ignore-scripts
@@ -18,7 +18,7 @@ Create a private `.env` if you don't have one:
 (umask 077 && touch .env)
 ```
 
-Put your key on the `OPENROUTER_API_KEY=` line in `.env`, then start the playground:
+Put your key on the `OPENROUTER_API_KEY=` line in `.env`, then start the playground. An `OPENROUTER_API_KEY` environment variable, when set, overrides the `.env` value.
 
 ```sh
 npm start
@@ -43,7 +43,7 @@ In the local launcher, **Save case** keeps inputs, model picks, and prompt edits
 
 ## Comparison lab
 
-The comparison lab covers fork repair, evidence tracing, blind model ratings, paired stop tests, reviewer comparisons, and a cold restart drill. If a call fails partway through, **Pick up unfinished calls** replays finished replies and resends only the unfinished calls. Usage totals describe the replies that reported usage. Attempts and retries appear in the downloaded run record. Exact-text and shape checks measure matching text and format. A person still evaluates meaning and evidence. The request details in a result export show which model and endpoint the app requested and what OpenRouter reported.
+The comparison lab covers fork repair, evidence tracing, blind model ratings, paired stop tests, reviewer comparisons, and a cold restart drill. If a call fails partway through, **Pick up unfinished calls** replays finished replies and resends only the unfinished calls (blind model comparison starts over instead so ratings stay blind). Usage totals describe the replies that reported usage. Attempts and retries appear in the downloaded run record. Exact-text and shape checks measure matching text and format. A person still evaluates meaning and evidence. The request details in a result export show which model and endpoint the app requested and what OpenRouter reported.
 
 ## Prompting techniques
 

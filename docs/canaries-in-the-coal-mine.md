@@ -2,7 +2,7 @@
 
 A scored canary tests one capability on a fixed case. It trips when three complete replies from the same reported model match the key. Treat a trip as a signal to try a fresh case. Use evidence from the actual task to decide whether to start a supervised pilot.
 
-The canaries live on the **Canaries in the coal mine** shelf. The table links open the local launcher. Hosted readers can find the same titles in the site catalog. The [Missing Manual](the-missing-manual.md#canaries-in-the-coal-mine) covers the mechanics.
+The canaries live on the **Canaries in the coal mine** shelf. Experiment links open your local playground (`npm start`). On a hosted copy, add the same `#slug` to that site's address. The [Missing Manual](the-missing-manual.md#canaries-in-the-coal-mine) covers the mechanics.
 
 ## A canary on every workbench
 
@@ -72,23 +72,23 @@ Capabilities usually arrive in stages: never, then sometimes, then usually, then
 [scripts/canary-keys.py](../scripts/canary-keys.py) computes numerical and grid keys and checks the stated facts behind the policy and abstention keys. It uses only the Python standard library. Each command prints a case, or a key you can paste into a new `cases:` entry.
 
 ```bash
-python3 scripts/canary-keys.py check
+python3 -I scripts/canary-keys.py check
 ```
 
 ```bash
-python3 scripts/canary-keys.py bridge 1,3,4,6,9 --forbid 1,5
+python3 -I scripts/canary-keys.py bridge 1,3,4,6,9 --forbid 1,5
 ```
 
 ```bash
-python3 scripts/canary-keys.py jugs 5,8,13 --target 4
+python3 -I scripts/canary-keys.py jugs 5,8,13 --target 4
 ```
 
 ```bash
-python3 scripts/canary-keys.py ledger --seed 42 --entries 160
+python3 -I scripts/canary-keys.py ledger --seed 42 --entries 160
 ```
 
 ```bash
-python3 scripts/canary-keys.py grid gravity --seed 42
+python3 -I scripts/canary-keys.py grid gravity --seed 42
 ```
 
 - `check` exercises the generators. `npm run check` also verifies the input and key pairs rendered from the shipped catalog, including the two additional examples on each scored canary workbench.

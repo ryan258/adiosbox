@@ -1,6 +1,6 @@
 # Agent companies: where they stand (November 2026)
 
-This note backs the **Agent companies, reality check** shelf. It sorts what has been measured from the pitch. Researched 2026-11-22. The table distinguishes the office-shop trials, simulated benchmarks, survey responses, and forecasts. Experiment links open the local launcher. Hosted readers can search the same titles in the catalog.
+This note backs the **Agent companies, reality check** shelf. It sorts what has been measured from the pitch. Researched 2026-11-22. The table distinguishes the office-shop trials, simulated benchmarks, survey responses, and forecasts. Experiment links open your local playground (`npm start`). On a hosted copy, add the same `#slug` to that site's address.
 
 ## Bottom line
 

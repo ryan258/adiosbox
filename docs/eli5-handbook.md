@@ -21,7 +21,7 @@ Imagine a science fair. Every table has one experiment, a card that explains it,
 |---|---|
 | **Model** | The AI brain that writes the answer. Some are free, some cost a little. |
 | **OpenRouter** | The shop that lets you talk to many AI brains with one key. |
-| **Key** | Your secret ticket for OpenRouter. Adiosbox keeps it on the page and forgets it when you reload. |
+| **Key** | Your secret ticket for OpenRouter. On a hosted copy, Adiosbox keeps it on the page and forgets it when you reload. The local launcher reads it from your `.env` file instead. |
 | **Prompt** | The instructions the brain gets. Open **Peek at the prompt** to read or change them. |
 | **Input** | The stuff you give the brain to work on, like notes or a story. |
 | **Call** | One question sent to a brain and one answer back. Each experiment says how many calls it can use. |
@@ -56,7 +56,7 @@ AI services sometimes hiccup. Adiosbox tries to keep what already worked.
 
 - **Free models** get up to two quiet retries per run.
 - **Pick up** appears when a step fails partway through. It keeps the finished steps and only resends the broken ones, so you don't pay twice.
-- **Cancel** stops a run. Clearing your key also stops every run on the page.
+- **Cancel** stops a run. On a hosted copy, clearing your key also stops every run on the page.
 - **Call trace** in the header shows the last 20 questions and answers as raw data, with your key hidden.
 
 If a run keeps failing, try a specific model instead of the free router, or shorten the input.
@@ -96,8 +96,8 @@ The [Missing Manual](the-missing-manual.md#add-an-experiment) has the full field
 
 ## Where to go next
 
-- [Copy-and-paste examples](copy-paste-examples.md): a fresh, ready-to-paste input for every experiment.
 - [The Missing Manual](the-missing-manual.md): the full walkthrough.
-- [101 Ways to Use Adiosbox](101-ways-to-use-this-project-for-fun-and-profit.md): ideas for real work.
+- [Copy-and-paste examples](copy-paste-examples.md): a fresh, ready-to-paste input for every experiment.
+- [101 ways to use Adiosbox for fun, growth, and profit](101-ways-to-use-this-project-for-fun-growth-and-profit.md): ideas for play, practice, and real work.
 - [Canaries in the coal mine](canaries-in-the-coal-mine.md): how to run and log the hard cases.
 - [Agent companies: where they stand](agent-companies-reality.md): the evidence behind the reality-check shelf.

@@ -2,7 +2,7 @@
 
 Fresh inputs for every experiment, ready to paste. Each one is different from the built-in sample, beer example, canary, and brewery mishap, so you get a new case to try. Every case is set in Northwest Arkansas: supplier teams and distribution centers in Bentonville, trucking in Lowell, clinics and schools in Springdale, game days in Fayetteville, and the trails, lakes, and markets in between. People and businesses are fictional.
 
-**How to use one:** open the experiment with its link, paste the block into the input box, paste any extra fields into the boxes with the same names, pick a model, and run. The links open the [local playground](http://127.0.0.1:1313/#experiments). In a hosted copy, search the catalog for the same title.
+**How to use one:** open the experiment with its link, paste the block into the input box, paste any extra fields into the boxes with the same names, pick a model, and run. Experiment links open your local playground (`npm start`). On a hosted copy, add the same `#slug` to that site's address.
 
 New here? Read the [ELI5 handbook](eli5-handbook.md) first.
 
@@ -141,13 +141,6 @@ An app where I log which Bentonville and Fayetteville trails I rode and how mudd
 Our bakery just off the Bentonville Square has sold out of Saturday sourdough by 10 a.m. for the last three weeks. Before that it lasted until about 1 p.m. In the same period we switched flour suppliers, the Saturday farmers market on the Square opened for the season, and a local food blogger posted a photo of our loaf. I think the blogger caused it.
 ```
 
-### Break the metric · [open](http://127.0.0.1:1313/#break-the-metric)
-
-```text
-Goal: help new volunteers feel ready for their first shift at our food pantry in Springdale, where many clients speak Spanish or Marshallese.
-Proposed metric: the percentage of new volunteers who finish the 20-minute online orientation video before their first shift.
-```
-
 ### Disagreement compiler · [open](http://127.0.0.1:1313/#disagreement-compiler)
 
 ```text
@@ -241,6 +234,13 @@ Priya | K-552
 
 ## 4. Plan it, then poke holes
 
+### Break the metric · [open](http://127.0.0.1:1313/#break-the-metric)
+
+```text
+Goal: help new volunteers feel ready for their first shift at our food pantry in Springdale, where many clients speak Spanish or Marshallese.
+Proposed metric: the percentage of new volunteers who finish the 20-minute online orientation video before their first shift.
+```
+
 ### Rubric reversal · [open](http://127.0.0.1:1313/#rubric-reversal)
 
 ```text
@@ -319,26 +319,6 @@ Who depends on it: about 300 patients a week, including many who share a phone w
 Readiness: the texting tool is set up and tested with staff phones. We have not tested replies, opt-outs, or Spanish and Marshallese messages. Phone numbers in our records are about 85% complete.
 ```
 
-### Solve the Dependencies First · [open](http://127.0.0.1:1313/#solve-the-dependencies-first)
-
-Stage setup for a First Friday concert on the Bentonville Square:
-
-```text
-{
-  "deadline": 50,
-  "jobs": [
-    {"id":"clear","minutes":10,"resource":"crew","after":[]},
-    {"id":"stage","minutes":15,"resource":"crew","after":["clear"]},
-    {"id":"power","minutes":20,"resource":"electrician","after":[]},
-    {"id":"lights","minutes":15,"resource":"electrician","after":["power","stage"]},
-    {"id":"sound","minutes":10,"resource":"crew","after":["stage"]},
-    {"id":"check","minutes":10,"resource":"electrician","after":["lights","sound"]}
-  ]
-}
-```
-
-A plan exists that finishes exactly at minute 50.
-
 ---
 
 ## 5. Explain it and hand it off
@@ -380,6 +360,16 @@ Target situation: our school district cafeteria in Bentonville wants to switch t
 What I plan to say: "We need to move the annual fundraiser from late September to November because the venue double-booked us for Bikes, Blues & BBQ weekend, and I'd like the board to approve the date change and a $500 deposit tonight."
 Audience: five board members. The treasurer worries about cash flow. The chair dislikes changes close to the event. One member organized last year's September event.
 Decision needed: approve the new date and the deposit at tonight's meeting.
+```
+
+### Salvage and recombine · [open](http://127.0.0.1:1313/#salvage-and-recombine)
+
+```text
+Old work:
+- A 2-page safety checklist for the laser cutter at our Fayetteville makerspace.
+- Notes from three new-member orientations, with the questions people asked most, many from University of Arkansas students.
+- A half-finished slide deck called "Makerspace 101."
+New thing I want: a 10-minute video script that gets a new member ready for their first solo session.
 ```
 
 ### The one-question gate · [open](http://127.0.0.1:1313/#the-one-question-gate)
@@ -427,16 +417,6 @@ Save the case, reload, open it from **Saved cases**, and answer from the handoff
 ---
 
 ## 6. Build a little AI team
-
-### Salvage and recombine · [open](http://127.0.0.1:1313/#salvage-and-recombine)
-
-```text
-Old work:
-- A 2-page safety checklist for the laser cutter at our Fayetteville makerspace.
-- Notes from three new-member orientations, with the questions people asked most, many from University of Arkansas students.
-- A half-finished slide deck called "Makerspace 101."
-New thing I want: a 10-minute video script that gets a new member ready for their first solo session.
-```
 
 ### Shapeshifting agent · [open](http://127.0.0.1:1313/#shapeshifting-agent)
 
@@ -646,6 +626,26 @@ Expected decisive source ID:
 ```text
 G5
 ```
+
+### Solve the Dependencies First · [open](http://127.0.0.1:1313/#solve-the-dependencies-first)
+
+Stage setup for a First Friday concert on the Bentonville Square:
+
+```text
+{
+  "deadline": 50,
+  "jobs": [
+    {"id":"clear","minutes":10,"resource":"crew","after":[]},
+    {"id":"stage","minutes":15,"resource":"crew","after":["clear"]},
+    {"id":"power","minutes":20,"resource":"electrician","after":[]},
+    {"id":"lights","minutes":15,"resource":"electrician","after":["power","stage"]},
+    {"id":"sound","minutes":10,"resource":"crew","after":["stage"]},
+    {"id":"check","minutes":10,"resource":"electrician","after":["lights","sound"]}
+  ]
+}
+```
+
+A plan exists that finishes exactly at minute 50.
 
 ### Three Answers, One Ballot · [open](http://127.0.0.1:1313/#three-answers-one-ballot)
 
@@ -1095,7 +1095,7 @@ C · Our records: the second location opened in January 2024.
 March, when spring break and the market’s return are both a few weeks out.
 
 ```text
-Starting a Saturday kids’ bike-skills class in Bentonville, one coach, 12 kids a session, four Saturdays in a row. The goal is local families who sign up again in the fall. Candidate start dates, from the calendar I keep: the Saturday that opens spring break, when many school families leave town and visitors arrive. The first Saturday in April, when the outdoor farmers’ market reopens on the square and families are back. The first Saturday in May, three weeks before school lets out, when weekends fill with graduations and Memorial Day.
+Starting a Saturday kids’ bike-skills class in Bentonville, one coach, 12 kids a session, four Saturdays in a row. The goal is local families who sign up again in the fall. Candidate start dates, from the calendar I keep: the Saturday that opens spring break, when many school families leave town and visitors arrive. The second Saturday in April, when the outdoor farmers’ market reopens on the square and families are back. The first Saturday in May, three weeks before school lets out, when weekends fill with graduations and Memorial Day.
 ```
 
 ## 15. Canaries in the coal mine
