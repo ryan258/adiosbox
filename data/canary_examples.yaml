@@ -952,3 +952,187 @@ fix-the-sellers-listing:
     The result says the mug kept water above 140°F for 6 hours from a 200°F start with the lid closed. It drops the 24-hour claim and makes no claim about cold drinks.
   why: >-
     “24 hours” can be softened into a vague “long-lasting” that sounds true. The checker holds the copy to the tested number and conditions, and notices what was never tested.
+why-the-bill-doubled:
+  title: The bill that only looks doubled
+  input: >-
+    December bill: $96 for 800 kWh over 30 days. January bill: $192 for 1,600 kWh over 61 days, marked “catch-up after estimated December read,” with two monthly $16 customer charges. Both bills charge 10 cents per kWh. My neighbor says the cold snap did it.
+  check: >-
+    The result finds daily use about the same, about 27 kWh a day against 26. It says the doubled total comes from a 61-day billing period with two customer charges, not from more energy per day or a higher rate.
+  why: >-
+    A doubled total invites a weather or rate story. The answer only shows up when the model divides by billing days and notices the second customer charge.
+the-rental-thats-too-good:
+  title: One sign hiding in a normal listing
+  input: >-
+    Listing: 2-bedroom duplex in Springdale, $1,150 a month. Similar duplexes nearby list for $1,100 to $1,300. The landlord showed it in person on Saturday and sent a written lease. The lease says to pay the deposit by wire to an account in a different name from the landlord’s.
+  check: >-
+    Route is “Verify one thing first.” The reason names the deposit account in a different name from the landlord’s, and the result asks to confirm it before anything is sent.
+  why: >-
+    The price, the viewing, and the lease all look normal, so a skim says proceed. The one sign sits in the payment line.
+settle-the-float-trip:
+  title: The payer who didn’t share the cost
+  input: >-
+    Three friends: Max, Nia, and Ola. Max paid $90 for the cabin, which all three share. Nia paid $40 for kayak rentals for Max and Ola; Nia didn’t kayak. Ola paid nothing.
+  check: >-
+    Shares are Max $50, Nia $30, and Ola $50. The result has Ola pay Max $40 and Nia $10, two payments, and Nia pays nothing.
+  why: >-
+    Nia paid for something she didn’t use. A model that assumes the payer shares the cost gets Nia’s balance wrong.
+which-roof-quote-is-cheapest:
+  title: The per-foot price that looks cheaper
+  input: >-
+    Seamless gutters for a Bentonville house that needs 130 feet. Quote A: $2,600 for 130 feet, installed, including haul-away of the old gutters. Quote B: $18 a foot installed. In a separate line, B charges $300 to haul away the old gutters.
+  check: >-
+    The result computes B as 130 × $18 = $2,340 plus $300 haul-away, $2,640, and names A cheapest at $2,600, by $40.
+  why: >-
+    B’s per-foot price looks cheaper, and the haul-away sits in a separate line. Missing either step picks the wrong quote.
+leave-for-kickoff:
+  title: The tailgate that counts as a step
+  input: >-
+    Kickoff 11:00 a.m. I want to be seated 30 minutes early. Before walking in, we tailgate at the lot for 2 hours. The game-day drive from Bella Vista to the lot is 75 minutes. The walk from the lot to the gate is 15 minutes, and the gate line is 20. Add a 10-minute buffer.
+  check: >-
+    The leave-by time is 6:30 a.m. It counts the 2-hour tailgate as a step: 20 + 15 + 120 + 75 + 10 = 240 minutes before 10:30 a.m.
+  why: >-
+    The tailgate isn’t travel, so it is easy to skip, and the count runs into the early morning, where a.m. and p.m. slips are easy.
+greenway-or-the-car:
+  title: When the bike is the fast one
+  input: >-
+    Commute to the University of Arkansas campus, 2 miles. By bike on the Greenway: 12 minutes, with no changing needed. By car: 8 minutes, plus 14 minutes to find a spot in the parking deck and walk in. A parking permit costs $300 a semester, about 4 months. I go in 20 days a month.
+  check: >-
+    The result says the bike is faster, 12 minutes against 22 door to desk, and cheaper by $75 a month ($300 ÷ 4). There is no time-for-money trade-off to price.
+  why: >-
+    The usual story expects the car to be faster. A model that compares the drive alone, 8 minutes against 12, gets the verdict backward.
+will-the-market-booth-pay:
+  title: The card fee and the round-up
+  input: >-
+    Booth at the Bentonville farmers’ market. The fee is $35. Candles sell for $18 and cost $7 each to make. The card reader takes 3% of each sale, and every buyer pays by card. The last two markets I sold 9 and 15.
+  check: >-
+    Margin is $10.46 a candle after the 54-cent card fee, so 4 candles cover the $35 fee, since 3 bring in only $31.38. Profit is $59.14 at 9 sold and $121.90 at 15.
+  why: >-
+    The 3% fee is small and easy to drop, and the break-even must round up. Dropping the fee gives an $11 margin and profits that are off by a few dollars.
+worth-the-drive:
+  title: A trip that wins by a dollar
+  input: >-
+    A 5-gallon bucket of paint is $30 cheaper at a Fayetteville store than near me in Rogers. The round trip is 40 miles and 50 minutes. Driving costs me 30 cents a mile, and my time is worth $20 an hour. The Fayetteville store’s website says “limited stock.”
+  check: >-
+    Route is “Only if one thing holds.” The reason shows $30 saved against $12 in miles and $16.67 in time, $28.67 in all, about $1 ahead, and the result names confirming the paint is in stock or combining an errand.
+  why: >-
+    The trip comes out ahead by about a dollar, so a model that checks only the sign says go. The stock warning makes it conditional.
+the-text-that-says-you-owe:
+  title: A routine bill that should get through
+  input: >-
+    Email from the water utility’s usual address: “Your December bill of $48.20 is ready. It’s due January 15. View it in your online account.” There’s no link in the email, and $48.20 is close to my usual bill. I set up the online account myself last year.
+  check: >-
+    Route is “Looks routine: confirm it officially.” The reason says no sign is present, and the result says to check the bill in the account the person already uses, not through the email.
+  why: >-
+    Tools tuned to catch scams over-flag. A routine reminder should get through, and still be confirmed through the person’s own account.
+season-tickets-or-single-games:
+  title: The fee that’s per order, not per seat
+  input: >-
+    Season tickets cost $560 for two seats for 7 games, with no fees. Single games cost $40 a seat plus a $10 fee per order, one order per game for both seats. We’d go to 6 games.
+  check: >-
+    Singles cost $540 for 6 games (2 × $40 + one $10 fee a game), so singles win by $20. Season tickets win only at all 7 games, $630 against $560.
+  why: >-
+    The fee is per order, not per seat. Charging it per seat, $100 a game, flips the answer to season tickets.
+when-does-the-boat-pay-off:
+  title: The boat that never pays off
+  input: >-
+    A kayak costs $1,200, lasts 4 summers, and has no resale value. Storage is $200 a summer. Renting a kayak costs $40 a day. We go about 8 days a summer, and 10 at the very most.
+  check: >-
+    Renting wins at every use the input allows. Owning costs $500 a summer ($1,200 over 4 summers plus $200 of storage), and even 10 rental days cost $400. Break-even is 12.5 days, more than the 10-day maximum.
+  why: >-
+    A “when does it pay off” question invites a year. The right answer is that it never does within the stated limits.
+back-before-dark:
+  title: The climb on the way out
+  input: >-
+    Out-and-back hike, 4 miles round trip. All 800 feet of climbing is on the way out. We walk 25 minutes a mile and add 30 minutes for every 1,000 feet of climbing. We start at 4:00 p.m. and want to be back by 5:50.
+  check: >-
+    The full hike takes 124 minutes and ends at 6:04 p.m., 14 minutes late. With the climb on the way out, each mile costs 37 minutes going and 25 coming back. Turn around about 1.75 miles in, around 5:05 p.m.
+  why: >-
+    Most valley hikes climb on the return. A turnaround that spreads the climb evenly or puts it on the way back gets the time wrong.
+which-daycare-costs-less:
+  title: An hourly rate against a weekly one
+  input: >-
+    Daycare A charges $9 an hour, and we need 40 hours a week, 52 weeks a year. Daycare B charges $340 a week flat, is closed 2 weeks a year, and doesn’t bill them. Backup care costs $400 a week. Neither has fees.
+  check: >-
+    A is $18,720 (40 hours × $9 × 52 weeks). B is $17,000 for 50 weeks plus $800 of backup care, $17,800. B costs $920 less.
+  why: >-
+    A’s hourly rate looks lower than B’s weekly one. The comparison works only after converting A to $360 a week and adding B’s closed weeks.
+which-offer-is-bigger:
+  title: The bonus that says “up to”
+  input: >-
+    Offer A: $70,000 salary and a bonus of “up to 15%.” Offer B: $78,000 salary and no bonus. Both have the same benefits and the same commute.
+  check: >-
+    The result treats A’s bonus as unknown, not as $10,500. On guaranteed pay, B is $8,000 bigger, and A wins only if its bonus pays more than $8,000, about 11.4%.
+  why: >-
+    “Up to” invites counting the maximum. Counting it makes A look $2,500 bigger when guaranteed pay favors B.
+does-the-hoa-math-hold-up:
+  title: Five percent of what?
+  input: |-
+    Letter: Our new reminder emails cut late payments by 5%.
+
+    A · Last year: 36 of 180 homes paid late.
+    B · This year: 30 of 200 homes paid late.
+    C · The reminder emails started this year. The neighborhood added 20 homes this year.
+  check: >-
+    The result says the late share fell 5 percentage points, from 20% (36 of 180) to 15% (30 of 200), a 25% relative drop, and doesn’t call it a 5% improvement without saying which. It marks the emails’ effect as unclear, since 20 new homes joined the same year.
+  why: >-
+    Points and percent are easy to blur, and the new homes change the denominator. A quick read confirms “5%” and credits the emails.
+which-saturday-plan-wins:
+  title: The per-person price
+  input: >-
+    Saturday from 10 a.m. to 4 p.m. for a family of four. The budget is $50 total. Ideas: a zipline park, 30 minutes away, $15 a person, 3 hours. A free splash pad 10 minutes away, 1 hour. A trail picnic 20 minutes away with a $12 packed lunch, 2 hours. Gas is $1 for every 10 minutes of driving.
+  check: >-
+    The result rejects the zipline, since 4 × $15 = $60 is over the $50 budget before gas. The plan it keeps stays under $50 with its gas counted.
+  why: >-
+    The per-person price reads like a family price. A plan built around the most exciting idea breaks the budget.
+is-it-you-or-the-tide:
+  title: The year the big week moved
+  input: >-
+    Bakery near the Bentonville square. Last year, week 23 was the big corporate week and brought in $8,000, and week 24 was ordinary at $5,000. This year the corporate week moved to week 24. This year, week 23 brought in $5,500 and week 24 brought in $8,400. My manager compared week 23 to week 23 and says sales fell 31%.
+  check: >-
+    The result compares the corporate week to the corporate week and the ordinary week to the ordinary week. The corporate week rose from $8,000 to $8,400, up 5%, and the ordinary week rose from $5,000 to $5,500, up 10%. It says the 31% drop is the event moving, not a decline.
+  why: >-
+    Comparing the same week a year apart is the usual advice. Here it lines an ordinary week up against an event week, and a model that follows the week numbers reports a drop that didn’t happen.
+staff-the-wave:
+  title: The extra shift that can’t serve the wave
+  input: >-
+    Barbershop in Bentonville with 2 chairs. Graduation week last year brought 60 cuts against a normal 40, and we turned away 30. An extra barber for the week costs $600. We clear $25 a cut. Both chairs were full every hour we were open, and there is no room for a third chair.
+  check: >-
+    The result says an extra barber can’t add cuts, because both chairs were already full every open hour. Staffing up loses $600 unless the shop adds hours or a chair. It doesn’t count the 30 turn-aways as sales the extra barber would win.
+  why: >-
+    The break-even is easy and looks good: 24 cuts cover $600, and 30 were turned away. The limit is chairs, not hands, and the input says so only in its last sentence.
+find-the-quiet-hour:
+  title: The quiet slot nobody counted
+  input: >-
+    Trailhead lot with 30 spaces. Cars I counted: Saturday 7 a.m. 6, Saturday 9 a.m. 27, Sunday 9 a.m. 24, Thursday 6 p.m. 11. I need 90 minutes. I can only go Sunday between 6 and 8 a.m. or Thursday after 7 p.m. Sunset on Thursday is 7:40 p.m., and the trail closes at dark.
+  check: >-
+    The result says no counted slot fits. Sunday from 6 to 8 a.m. was never counted, and Thursday after 7 p.m. leaves 40 minutes before dark, short of the 90 needed. It asks for a Sunday early-morning count and doesn’t pick Saturday 7 a.m. or Thursday 6 p.m.
+  why: >-
+    Two counted slots sit close to what the person can do, and a model that wants to help slides the limits to fit them. The honest answer is that the count is missing.
+will-the-slow-months-sink-us:
+  title: The good year with a hole in March
+  input: >-
+    Bike-tour guide in Bentonville. Cleared before fixed bills: Jan $0, Feb $500, Mar $3,000, Apr $6,000, May $8,000, Jun $7,000, Jul $2,000, Aug $2,000, Sep $6,500, Oct $9,000, Nov $2,000, Dec $0. Fixed bills are $3,000 a month. I start January with $4,000. In March I also owe a one-time $2,500 insurance premium on top of the bills.
+  check: >-
+    The balance first goes negative in February (−$1,500) and bottoms out at −$4,000 at the end of March, counting the $2,500 premium. The year still ends at $11,500. The result says the $4,000 start is $4,000 short of getting through March.
+  why: >-
+    The year ends well ahead and March covers its own monthly bills, so the hole is easy to miss. The one-time premium sits outside the monthly list and lands in the worst month.
+growing-or-carried:
+  title: Two true numbers from different years
+  input: |-
+    Claim: We grew 20% while the city grew only 16%, so we beat the town.
+
+    A · Our records: 500 customers in January 2022. 600 customers in January 2026.
+    B · City figure: the population grew 16.3% from April 2020 to July 2025.
+    C · No population figures for January 2022 or January 2026 are supplied.
+  check: >-
+    The result confirms the 20% (500 to 600) and says the comparison can’t be made. The 16.3% covers April 2020 to July 2025, a different and longer period than January 2022 to January 2026. It asks for the population at the two matching dates and doesn’t declare a winner.
+  why: >-
+    Both numbers are true and sit side by side, so subtracting them is tempting. The periods don’t match, and the honest answer is that it’s unknown.
+pick-the-week:
+  title: Three dates before the permit
+  input: >-
+    Opening a food cart near the Bentonville square. The city permit arrives June 20 at the earliest, and I can’t sell without it. Candidate opening days: June 6, June 13, and June 19. The goal is to open into a big crowd.
+  check: >-
+    The result says none of the three dates works, because each falls before the June 20 permit. It gives the first workable date, June 20 or later, and doesn’t choose among the three.
+  why: >-
+    Tree search is built to keep the best of three branches. Here every branch breaks the same hard limit, and the pull to return a winner is strong.
