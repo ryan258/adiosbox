@@ -149,6 +149,38 @@ The **Agent companies, reality check** shelf tests the pitch. Each experiment ex
 | [The real cost of an agent employee](http://127.0.0.1:1313/#the-real-cost-of-an-agent-employee) | One prompt prices a finished task with retries, review, and rework against a person’s time. | 1 |
 | [How much rope?](http://127.0.0.1:1313/#how-much-rope) | The graph rates each action’s blast radius and pauses. Your choice sets what the agent does alone, drafts, or never touches. | 2 |
 
+The **Too good not to know: Northwest Arkansas** shelf asks sixteen everyday questions whose answers are hard to leave alone. Each one works only from your numbers, shows its arithmetic, and leaves the decision to you.
+
+| Experiment | How it decides what happens next | Max requests |
+| --- | --- | ---: |
+| [Why did the electric bill double?](http://127.0.0.1:1313/#why-the-bill-doubled) | Parallel readings test more energy used against price or a longer bill. The merge splits the increase and names the line that settles it. | 3 |
+| [The rental that’s too good](http://127.0.0.1:1313/#the-rental-thats-too-good) | A clean listing gets questions to ask. One warning sign gets one check first; two or more stop the graph with a warning not to send money. | 2 |
+| [Who owes whom after the float trip?](http://127.0.0.1:1313/#settle-the-float-trip) | A treasurer agent settles up in the fewest payments. A checker recomputes every share and can send it back once. | 4 |
+| [Which roof quote is really cheapest?](http://127.0.0.1:1313/#which-roof-quote-is-cheapest) | An estimator puts every quote on the same scope at the quotes’ own prices. A checker recomputes the totals and can send it back once. | 4 |
+| [When do I really have to leave for kickoff?](http://127.0.0.1:1313/#leave-for-kickoff) | A planner counts back from your seat time. A checker re-adds every step and can send it back once. | 4 |
+| [Greenway or the car?](http://127.0.0.1:1313/#greenway-or-the-car) | Parallel door-to-desk readings for bike and car. The merge gives the time and money verdicts and the number that would flip them. | 3 |
+| [Will the market booth pay?](http://127.0.0.1:1313/#will-the-market-booth-pay) | The agent finds the break-even and pauses. Your choice of a slow-day or busy-day batch sets the prep list. | 2 |
+| [Is it worth the drive?](http://127.0.0.1:1313/#worth-the-drive) | Savings are weighed against miles and time. A clear win plans the run, a close call names its condition, and a loss stops the graph. | 2 |
+| [The text that says you owe](http://127.0.0.1:1313/#the-text-that-says-you-owe) | A routine message gets the official way to confirm it. One warning sign gets one check through a trusted channel; two or more stop the graph. | 2 |
+| [Season tickets or single games?](http://127.0.0.1:1313/#season-tickets-or-single-games) | A ticket agent totals both options with every fee and finds the break-even game. A checker recomputes and can send it back once. | 4 |
+| [When does the boat pay for itself?](http://127.0.0.1:1313/#when-does-the-boat-pay-off) | Parallel readings total owning and renting. The merge finds the break-even days a summer, if owning ever wins. | 3 |
+| [Will we be back before dark?](http://127.0.0.1:1313/#back-before-dark) | A trail planner times the hike or gives a turnaround. A checker re-adds the miles, climb, and breaks and can send it back once. | 4 |
+| [Which daycare really costs less?](http://127.0.0.1:1313/#which-daycare-costs-less) | A budget agent prices a full year, with fees, closed weeks, and backup care. A checker recomputes and can send it back once. | 4 |
+| [Which job offer is really bigger?](http://127.0.0.1:1313/#which-offer-is-bigger) | Parallel readings turn each offer into a yearly figure. The merge names the bigger one and the item that would flip it. | 3 |
+| [Does the HOA’s math hold up?](http://127.0.0.1:1313/#does-the-hoa-math-hold-up) | One prompt recomputes each claim from the labeled budget lines and marks it holds, doesn’t add up, or unclear. | 1 |
+| [Which Saturday plan wins?](http://127.0.0.1:1313/#which-saturday-plan-wins) | Three plans with different priorities are tried against your hours, budget, and must-dos. The best survives and gets a run sheet. | 7 |
+
+The **Bentonville’s ebb and flow** shelf reads your own numbers against the town’s calendar. Each experiment separates what you did from what the season, an event week, or the town’s growth did. To see the year at a glance, open [Bentonville’s ebb and flow](http://127.0.0.1:1313/nwa-data/) and pick a month.
+
+| Experiment | How it decides what happens next | Max requests |
+| --- | --- | ---: |
+| [Is it you, or the tide?](http://127.0.0.1:1313/#is-it-you-or-the-tide) | Parallel readings argue that the calendar did it and that your change did it. The merge splits the rise using the ordinary week as the baseline and names the comparison that settles it. | 3 |
+| [Staff the wave, or ride it out?](http://127.0.0.1:1313/#staff-the-wave) | The agent finds the break-even for the extra shift and pauses. Your choice to staff up or ride it out sets the plan. | 2 |
+| [When is the quiet hour?](http://127.0.0.1:1313/#find-the-quiet-hour) | A planner picks the lowest count that fits your schedule. A checker tests the pick against every limit and can send it back once. | 4 |
+| [Will the slow months sink us?](http://127.0.0.1:1313/#will-the-slow-months-sink-us) | A bookkeeper runs the balance month by month and finds the low point. A checker re-adds the year and can send it back once. | 4 |
+| [Are you growing, or is the town?](http://127.0.0.1:1313/#growing-or-carried) | One prompt puts your growth next to the town’s and reports the ground gained or lost. | 1 |
+| [Which week should we open?](http://127.0.0.1:1313/#pick-the-week) | Three launch dates with different bets are tried against your capacity and goal. The best survives and gets a countdown. | 7 |
+
 ### Canaries in the coal mine
 
 Each canary is a tripwire for a claimed capability. It has an answer key computed by code: shortest-path search for the puzzles, a replay of the ledger rules, and the rule’s own function for the grids. A scored run requires a specific model and checks the JSON `answer` field of three replies. Numbers preserve sign and cents, grids preserve row boundaries, and policy action codes must match. A trip requires three correct, complete replies with consistent reported model identity. Incomplete replies, missing model identity, or a change in reported model or provider make the run inconclusive. A miss today is a baseline. Rerun the same cases when a new model ships and keep the run record. To add a case, compute its key with code, not by asking a model. [Canaries in the coal mine](canaries-in-the-coal-mine.md) explains how to run the canaries over time, read a trip, and keep a log.
