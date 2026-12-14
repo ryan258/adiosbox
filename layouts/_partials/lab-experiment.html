@@ -57,6 +57,24 @@
           {{ range $lab.arms }}<h4>Examples · {{ .title }}</h4><p class="result">{{ .examples }}</p>{{ end }}
         </details>
         {{ end }}
+        {{ if eq $lab.mode "prompt" }}
+        <details class="repeat-runs">
+          <summary>Repeat and compare models</summary>
+          <p class="help" id="{{ $slug }}-repeat-help">One run is an anecdote. Repeat it, or add models, and every run is graded the same way. The record ends with a pass-rate table.</p>
+          <label for="{{ $slug }}-repeat">Runs per model</label>
+          <input id="{{ $slug }}-repeat" data-part="repeat" type="number" min="1" max="10" step="1" value="1" aria-describedby="{{ $slug }}-repeat-help">
+          <label for="{{ $slug }}-extra-models">Also run on these models, one ID per line</label>
+          <textarea id="{{ $slug }}-extra-models" data-part="extra-models" rows="3" maxlength="1000" spellcheck="false" autocapitalize="off" placeholder="provider/model-name"></textarea>
+        </details>
+        {{ if and $local (eq $lab.technique "canary") }}
+        <details class="run-history" data-part="history">
+          <summary>Run history</summary>
+          <p class="help">Every logged run of this canary, newest first, from the run log in your Adiosbox data folder. Rerun it when a new model ships.</p>
+          <div data-part="history-table"></div>
+          <p class="status" data-part="history-status" role="status"></p>
+        </details>
+        {{ end }}
+        {{ end }}
         {{ with $lab.roles }}
         <details class="role-models">
           {{ $helpID := printf "%s-model-help" $slug }}
@@ -121,6 +139,7 @@
       </form>
       {{ end }}
       <p class="status" data-part="run-status" role="status"></p>
+      <p class="help run-cost" data-part="run-cost" hidden></p>
     </div>
     <section class="output" aria-labelledby="{{ $slug }}-record-heading" data-handoff-output data-handoff-record>
       <div class="label-row">

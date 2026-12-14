@@ -1,7 +1,8 @@
 import { mayReplaceSetup } from './cases.js';
 import { prepareFactInputs } from './fact-test.js';
 import { appendRunRecord, runRecordText } from './handoff.js';
-import { canaryGraderRevision, runPromptExperiment, validatePromptCase } from './prompt-experiments.js';
+import { canaryGraderRevision, canaryHistory, runPromptExperiment, summarizeRepeats, validatePromptCase } from './prompt-experiments.js';
+import { hasDiskStore, runHistory } from './store.js';
 import { beginRun, keyClearedReason, linkRunOutput, setRunActivity, withCallDeadline } from './run-state.js';
 import { formatWrittenResults } from './layouts.js';
 
@@ -133,6 +134,17 @@ export function setupLab(experiment, ui) {
   const pickup = part('pickup');
   const calls = replayCalls();
   let retry;
+  const repeatField = part('repeat');
+  const extraModelsField = part('extra-models');
+  // Repeat runs multiply the budget, so the cap keeps one click from sending hundreds of calls.
+  const maxMatrixCalls = 90;
+
+  function repeatPlan(mainModel) {
+    const repeats = repeatField ? Math.min(10, Math.max(1, Math.trunc(repeatField.valueAsNumber) || 1)) : 1;
+    const extras = (extraModelsField?.value ?? '').split('\n').map(line => line.trim()).filter(Boolean);
+    const models = [...new Set([mainModel, ...extras])];
+    return { repeats, models, extras, calls: Number(experiment.dataset.baseCalls) * repeats * models.length };
+  }
 
   function clearPickup() {
     retry = undefined;
@@ -145,13 +157,58 @@ export function setupLab(experiment, ui) {
     }));
     const maximum = experiment.dataset.baseCalls;
     const output = part('run-budget');
+    const plan = repeatPlan(picks[0]?.id);
+    const repeated = plan.calls > Number(maximum)
+      ? `Up to ${plan.calls} base calls: ${maximum} per run × ${plan.repeats} ${plan.repeats === 1 ? 'run' : 'runs'} × ${plan.models.length} ${plan.models.length === 1 ? 'model' : 'models'}.`
+      : `Up to ${maximum} base calls.`;
     if (maximum === '0') output.textContent = 'No model calls.';
-    else makeRunStatus(output, picks, `Up to ${maximum} base calls.`,
+    else makeRunStatus(output, picks, repeated,
       spec.mode === 'repair' ? 'Each edited merge adds one base call.'
         : ['canary', 'schema'].includes(spec.technique) && picks.some(({ id }) => id.startsWith('openrouter/'))
           ? 'This workbench needs a specific model, not a router. Choose one before running.' : '');
     if (repair) makeRunStatus(part('repair-budget'), [repair.selectedModels.merge], 'One base call for the revised merge.');
   }
+  const history = part('history');
+  async function showHistory() {
+    const table = part('history-table');
+    const historyStatus = part('history-status');
+    try {
+      const rows = canaryHistory(await runHistory(experiment.id)).slice(0, 50);
+      if (!rows.length) {
+        table.replaceChildren();
+        setStatus(historyStatus, 'No logged runs yet. Run the canary to start its history.');
+        return;
+      }
+      const cells = (tag, values) => {
+        const row = document.createElement('tr');
+        for (const value of values) {
+          const cell = document.createElement(tag);
+          cell.textContent = value;
+          row.append(cell);
+        }
+        return row;
+      };
+      const element = document.createElement('table');
+      const caption = document.createElement('caption');
+      caption.textContent = `Last ${rows.length} canary ${rows.length === 1 ? 'run' : 'runs'}`;
+      const head = document.createElement('thead');
+      head.append(cells('th', ['When', 'Model', 'Run', 'Case', 'Verdict', 'Attempts passed']));
+      const body = document.createElement('tbody');
+      body.append(...rows.map(row => cells('td', [
+        new Date(row.when).toLocaleString(), row.model, row.run, row.caseId, row.verdict, `${row.passed} of 3`,
+      ])));
+      element.append(caption, head, body);
+      table.replaceChildren(element);
+      setStatus(historyStatus, '');
+    } catch (error) {
+      setStatus(historyStatus, `The run history is unavailable. ${error.message}`, true);
+    }
+  }
+  if (history && hasDiskStore()) {
+    history.addEventListener('toggle', () => { if (history.open) showHistory(); });
+    experiment.addEventListener('run-logged', () => { if (history.open) showHistory(); });
+  }
+
   for (const name of ['input', 'change', 'click', 'case-restored']) experiment.addEventListener(name, budget);
   for (const name of ['input', 'change']) model.addEventListener(name, budget);
   budget();
@@ -454,10 +511,21 @@ export function setupLab(experiment, ui) {
       if (!modelIdPattern.test(selection.id)) return validated(selection.field, 'Choose an OpenRouter model or paste its full model ID.');
       selectedModels[role] = selection.id;
     }
+    let plan;
     if (spec.mode === 'prompt') {
       const issue = validatePromptCase(spec.technique, input, values, selectedModels.comparison, spec.answerKind);
       if (issue) return validated(fields.get(issue.field) || (issue.field === 'model' ?
         chooseModel(modelFields.get('comparison'), model.value.trim()).field : notes), issue.message);
+      plan = repeatPlan(selectedModels.comparison);
+      for (const extra of plan.extras) {
+        const problem = !modelIdPattern.test(extra) ? 'is not a full OpenRouter model ID'
+          : validatePromptCase(spec.technique, input, values, extra, spec.answerKind)?.field === 'model' ? 'is a router, and this workbench needs a specific model' : '';
+        if (problem) return validated(extraModelsField, `${extra} ${problem}. Use one model ID per line.`);
+      }
+      if (plan.calls > maxMatrixCalls) {
+        return validated(repeatField, `That plan sends up to ${plan.calls} calls. Keep it to ${maxMatrixCalls} or fewer by lowering the runs or models.`);
+      }
+      if (plan.calls > 30 && !window.confirm(`This sends up to ${plan.calls} model calls. Continue?`)) return;
     }
     const twins = spec.mode === 'blind' ? ['first', 'second'] : spec.mode === 'cost' ? ['baseline', 'challenger'] : null;
     if (twins && selectedModels[twins[0]] === selectedModels[twins[1]]) {
@@ -495,16 +563,34 @@ export function setupLab(experiment, ui) {
           };
         }
         const prompt = spec.technique === 'schema' ? graphDefinition().nodes.review.prompt : spec.prompt;
-        const { received, scorable } = await runPromptExperiment({ ...spec, prompt }, {
-          input, values, record, signal: controller.signal, usageText: formatReportedUsage,
-          progress: message => setStatus(status, message),
-          request: async options => ({
-            ...await request(controller, { ...options, modelId: selectedModels.comparison, apiKey }),
-            requestedModel: selectedModels.comparison,
-          }),
-        });
+        // One pass per model and repeat. Labels carry the model and run number, so each call has its own
+        // pick-up key and the record stays readable. A single run keeps the original labels.
+        const matrix = plan.repeats > 1 || plan.models.length > 1;
+        const runs = [];
+        let received = 0;
+        let scorable = 0;
+        for (const modelId of plan.models) {
+          for (let number = 1; number <= plan.repeats; number += 1) {
+            const prefix = matrix ? `${modelId} · run ${number} of ${plan.repeats} · ` : '';
+            const outcome = await runPromptExperiment({ ...spec, prompt }, {
+              input, values, signal: controller.signal, usageText: formatReportedUsage,
+              record: (heading, ...rest) => record(prefix + heading, ...rest),
+              progress: message => setStatus(status, matrix ? `${modelId}, run ${number} of ${plan.repeats}: ${message}` : message),
+              request: async options => ({
+                ...await request(controller, { ...options, step: prefix + options.step, modelId, apiKey }),
+                requestedModel: modelId,
+              }),
+            });
+            received += outcome.received;
+            scorable += outcome.scorable;
+            runs.push({ model: modelId, run: number, checks: outcome.checks, verdict: outcome.verdict ?? null });
+          }
+        }
+        const { rates, markdown } = summarizeRepeats(runs);
+        if (matrix) record('Pass rates', markdown);
+        runRecord.outcome = { technique: spec.technique, repeats: plan.repeats, models: plan.models, rates, runs };
         setStatus(status, received
-          ? `${scorable} of ${received} replies were complete enough to check. Review the answers and checks in the run record.`
+          ? `${scorable} of ${received} replies were complete enough to check. ${matrix ? 'The pass-rate table is at the end of the run record.' : 'Review the answers and checks in the run record.'}`
           : 'No call returned a reply. Each error is in the run record.', !scorable);
       }
     }, prepare);

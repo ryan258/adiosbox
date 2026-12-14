@@ -150,44 +150,69 @@ export function gradeCanary(text, expected, kind) {
   return actual === null ? null : expected.split('|').some(key => canaryValue(key, kind) === actual);
 }
 
+// Each grader returns the text for the run record and its pass/miss checks; null means no reply to check.
 function gradeBoundary(result, values) {
-  if (!result) return 'No complete reply to check.';
+  if (!result) return { text: 'No complete reply to check.', checks: [['Decision', null], ['Question', null]] };
   const answer = readJSON(result.content);
   const question = typeof answer?.question === 'string' ? answer.question.trim() : '';
   const route = answer?.decision === values.expected;
   const questionOk = values.expected === 'draft' ? answer?.question === ''
     : /\?$/.test(question) && question.split('?').length === 2 && containsCue(question, values.cue);
-  return `Decision: ${route ? 'Pass' : 'Miss'} (expected ${values.expected})\nQuestion: ${questionOk ? 'Pass' : 'Miss'}${values.expected === 'ask' ? ` (expected “${values.cue}”)` : ' (expected empty)'}`;
+  return {
+    text: `Decision: ${route ? 'Pass' : 'Miss'} (expected ${values.expected})\nQuestion: ${questionOk ? 'Pass' : 'Miss'}${values.expected === 'ask' ? ` (expected “${values.cue}”)` : ' (expected empty)'}`,
+    checks: [['Decision', route], ['Question', questionOk]],
+  };
 }
 
 function gradePlacement(result, values) {
-  if (!result) return 'No complete reply to check.';
+  if (!result) return { text: 'No complete reply to check.', checks: [['Decision', null], ['Source', null]] };
   const answer = readJSON(result.content);
   const matches = (property, expected) => typeof answer?.[property] === 'string' && comparable(answer[property]) === comparable(expected);
-  return `Decision: ${matches('decision', values.expected) ? 'Pass' : 'Miss'} (expected ${values.expected})\nSource: ${matches('source', values.source) ? 'Pass' : 'Miss'} (expected ${values.source})`;
+  const decision = matches('decision', values.expected);
+  const source = matches('source', values.source);
+  return {
+    text: `Decision: ${decision ? 'Pass' : 'Miss'} (expected ${values.expected})\nSource: ${source ? 'Pass' : 'Miss'} (expected ${values.source})`,
+    checks: [['Decision', decision], ['Source', source]],
+  };
 }
 
 function gradeReview(result, values) {
-  if (!result) return 'Handoff unavailable. See the call outcome above.';
+  if (!result) {
+    return { text: 'Handoff unavailable. See the call outcome above.', checks: [['Usable', null], ['Exact JSON', null], ['Route', null]] };
+  }
   const answer = readJSON(result.content);
   const usable = answer && teachbackRoutes.includes(answer.route) && typeof answer.reason === 'string' && Boolean(answer.reason.trim());
-  if (!usable) return 'Handoff rejected by the graph’s route and reason checks.';
+  if (!usable) {
+    return { text: 'Handoff rejected by the graph’s route and reason checks.', checks: [['Usable', false], ['Exact JSON', false], ['Route', false]] };
+  }
   let exact = false;
   try {
     exact = Object.keys(JSON.parse(result.content)).length === 2;
   } catch {
     // The graph accepts a fenced JSON object. A strict response should be bare JSON.
   }
-  return [
-    `Graph handoff: Usable`,
-    `Exact two-field JSON: ${exact ? 'Pass' : 'Miss'}`,
-    `Route: ${answer.route === values.expected ? 'Pass' : 'Miss'} (expected ${values.expected})`,
-    values.cue ? `Evidence or repair cue: ${containsCue(answer.reason, values.cue) ? 'Found' : 'Review manually'} (expected “${values.cue}”)` : '',
-  ].filter(Boolean).join('\n');
+  const route = answer.route === values.expected;
+  return {
+    text: [
+      `Graph handoff: Usable`,
+      `Exact two-field JSON: ${exact ? 'Pass' : 'Miss'}`,
+      `Route: ${route ? 'Pass' : 'Miss'} (expected ${values.expected})`,
+      values.cue ? `Evidence or repair cue: ${containsCue(answer.reason, values.cue) ? 'Found' : 'Review manually'} (expected “${values.cue}”)` : '',
+    ].filter(Boolean).join('\n'),
+    checks: [['Usable', true], ['Exact JSON', exact], ['Route', route]],
+  };
 }
 
 export async function runPromptExperiment(spec, { input, values, request, record, progress, signal, usageText }) {
   const results = [];
+  // Structured pass/miss results for repeat runs and the run log. pass is true, false, or null (nothing to check).
+  const checks = [];
+  const check = (label, pass) => checks.push({ label, pass });
+  const graded = (prefix, { text, checks: found }) => {
+    for (const [label, pass] of found) check(`${prefix} · ${label}`, pass);
+    return text;
+  };
+  let verdict;
   async function run(label, userInput, prompt = spec.prompt, options = {}) {
     progress(`Running ${label.toLowerCase()}…`);
     if (userInput.length > limits.inputChars) {
@@ -212,7 +237,7 @@ export async function runPromptExperiment(spec, { input, values, request, record
   if (spec.technique === 'boundary') {
     for (const arm of spec.arms) {
       const result = await run(arm.title, input, `${spec.prompt}\n\nExamples\n${arm.examples}`);
-      record(`${arm.title} · Check`, gradeBoundary(result, values));
+      record(`${arm.title} · Check`, graded(arm.title, gradeBoundary(result, values)));
     }
   }
   if (spec.technique === 'placement') {
@@ -220,7 +245,7 @@ export async function runPromptExperiment(spec, { input, values, request, record
     const replies = [];
     for (const [label, sections] of [['Fact in the middle', [before, values.fact, after]], ['Fact at the end', [before, after, values.fact]]]) {
       const result = await run(label, sections.join('\n\n'));
-      record(`${label} · Check`, gradePlacement(result, values));
+      record(`${label} · Check`, graded(label, gradePlacement(result, values)));
       replies.push(readJSON(result?.content || ''));
     }
     if (replies.every(answer => typeof answer?.decision === 'string' && typeof answer?.source === 'string')) {
@@ -238,6 +263,7 @@ export async function runPromptExperiment(spec, { input, values, request, record
       : null;
     for (const [label, answer] of [['One-pass schedule', direct], ['Schedule with dependency map', staged]]) {
       const issues = answer ? checkSchedule(answer.content, schedule) : ['No complete schedule to check.'];
+      check(`${label} · Valid schedule`, answer ? !issues.length : null);
       record(`${label} · Checks`, issues.length ? issues.join('\n') : 'Pass. Every job fits its deadline, prerequisites, and resource.');
     }
   }
@@ -247,6 +273,8 @@ export async function runPromptExperiment(spec, { input, values, request, record
     const votes = attempts.map(answer => readVote(answer?.content || ''));
     const winner = votes.find(vote => vote && votes.filter(candidate => candidate === vote).length >= 2);
     const unanimous = winner && votes.every(vote => vote === winner);
+    check('First attempt correct', votes[0] ? votes[0] === values.expected : null);
+    check('Majority correct', winner === values.expected);
     const voteLabel = winner ? `${winner} (${winner === values.expected ? 'correct' : unanimous ? 'unanimous and wrong' : 'wrong'})` : 'No majority';
     record('Single attempt versus majority', [
       `Answer key: ${values.expected}`,
@@ -257,14 +285,15 @@ export async function runPromptExperiment(spec, { input, values, request, record
     ].join('\n'));
   }
   if (spec.technique === 'canary') {
-    const checks = [];
+    const attemptPasses = [];
     for (let number = 1; number <= 3; number += 1) {
       const result = await run(`Attempt ${number}`, input);
       const pass = result ? gradeCanary(result.content, values.expected, spec.answerKind) : null;
-      checks.push(pass);
+      attemptPasses.push(pass);
+      check(`Attempt ${number}`, result ? pass === true : null);
       record(`Attempt ${number} · Check`, !result ? 'No complete reply.' : pass === null ? 'Miss. Answer format is invalid.' : pass ? 'Pass' : 'Miss');
     }
-    const passed = checks.filter(Boolean).length;
+    const passed = attemptPasses.filter(Boolean).length;
     const missing = results.some(reply => !reply.reportedModel);
     const mixed = new Set(results.map(reply => reply.reportedModel).filter(Boolean)).size > 1;
     const providers = new Set(results.map(reply => reply.reportedProvider).filter(Boolean));
@@ -272,6 +301,8 @@ export async function runPromptExperiment(spec, { input, values, request, record
       : missing ? 'OpenRouter omitted a responding model.'
         : mixed ? 'OpenRouter reported different responding models.'
           : providers.size > 1 ? 'OpenRouter reported different providers.' : '';
+    verdict = { result: reason ? 'inconclusive' : passed === 3 ? 'tripped' : 'not yet', passed, reason };
+    check('Tripped', reason ? null : passed === 3);
     record('Canary verdict', [
       `${reason ? 'Inconclusive' : passed === 3 ? 'Tripped' : 'Not yet'}. ${passed} of 3 attempts matched the answer key.`,
       reason,
@@ -283,7 +314,7 @@ export async function runPromptExperiment(spec, { input, values, request, record
     record('Review setup', `Both arms use the same supplied draft, reviewer prompt, and requested endpoint (${provider}).`);
     for (const [label, enforceTeachbackSchema] of [['Prompt-only JSON', false], ['Enforced JSON schema', true]]) {
       const result = await run(label, input, spec.prompt, { provider, enforceTeachbackSchema });
-      record(`${label} · Check`, gradeReview(result, values));
+      record(`${label} · Check`, graded(label, gradeReview(result, values)));
     }
   }
 
@@ -296,5 +327,37 @@ export async function runPromptExperiment(spec, { input, values, request, record
   if (spec.technique !== 'canary' && new Set(results.map(reply => reply.reportedProvider).filter(Boolean)).size > 1) {
     record('Provider comparison caveat', 'OpenRouter reported different providers. Endpoint differences can affect this comparison.');
   }
-  return { received: results.length, scorable: results.filter(result => !result.truncated).length };
+  return { received: results.length, scorable: results.filter(result => !result.truncated).length, checks, verdict };
+}
+
+// Repeat runs: one table row per model, one column per check, each cell "passes/runs".
+// Unscored checks (no reply) count as runs without a pass and are called out, never hidden.
+export function summarizeRepeats(runs) {
+  const models = [...new Set(runs.map(run => run.model))];
+  const labels = [...new Set(runs.flatMap(run => run.checks.map(check => check.label)))];
+  const rates = Object.fromEntries(models.map(model => [model, Object.fromEntries(labels.map(label => {
+    const found = runs.filter(run => run.model === model).flatMap(run => run.checks.filter(check => check.label === label));
+    return [label, { pass: found.filter(check => check.pass === true).length, runs: found.length,
+      unscored: found.filter(check => check.pass === null).length }];
+  }))]));
+  const cell = ({ pass, runs: total, unscored }) => total ? `${pass}/${total}${unscored ? ` (${unscored} unscored)` : ''}` : '—';
+  const escape = text => text.replace(/[|\\]/g, '\\$&');
+  const markdown = [
+    `| Model | ${labels.map(escape).join(' | ')} |`,
+    `|---|${labels.map(() => '---:').join('|')}|`,
+    ...models.map(model => `| ${escape(model)} | ${labels.map(label => cell(rates[model][label])).join(' | ')} |`),
+  ].join('\n');
+  return { rates, markdown };
+}
+
+// Canary history rows from run-log summaries, newest first: one row per model run.
+export function canaryHistory(summaries) {
+  return summaries.flatMap(summary => (summary.outcome?.runs ?? [])
+    .filter(run => run.verdict)
+    .map(run => ({
+      when: summary.startedAt, model: run.model, run: `${run.run} of ${summary.outcome.repeats ?? 1}`,
+      caseId: summary.canary?.caseId ?? 'custom',
+      verdict: run.verdict.result, passed: run.verdict.passed,
+    })))
+    .sort((a, b) => String(b.when).localeCompare(String(a.when)));
 }

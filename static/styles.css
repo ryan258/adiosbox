@@ -144,6 +144,10 @@ input { min-width: 0; }
 .result[data-source] .md-table { overflow-x: auto; }
 .result[data-source] table { border-collapse: collapse; font-size: .925rem; }
 .result[data-source] :is(th, td) { padding: .35rem .65rem; border: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: normal; }
+.run-history [data-part="history-table"] { overflow-x: auto; }
+.run-history table { border-collapse: collapse; font-size: .925rem; }
+.run-history caption { text-align: left; font-weight: 600; padding-bottom: .35rem; }
+.run-history :is(th, td) { padding: .35rem .65rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
 .result[data-source] th { background: var(--wash); font-weight: 650; }
 
 @media (max-width: 47rem) {
