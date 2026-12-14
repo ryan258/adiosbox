@@ -53,7 +53,7 @@ const CHARTS = [
     kind: 'generated', type: 'stack', fmt: int, unit: 'inquiries',
     series: [
       { name: 'Within an hour', cls: 'o1', ink: 'dark' },
-      { name: 'Same day', cls: 'o2' },
+      { name: 'Same day', cls: 'o2', ink: 'dark' },
       { name: 'Later', cls: 'o3' },
       { name: 'Never answered', cls: 'o4' },
     ],
@@ -163,8 +163,8 @@ const CHARTS = [
       { label: 'Bike businesses (743 jobs)', values: [100.5] },
       { label: 'Bike tourism (587 jobs)', values: [59.0] },
     ],
-    anchor: 'Totals $159.4M and 1,329 jobs.',
-    sources: [SRC.cber], try: ['one-truck-two-stores', 'One truck, two stores'],
+    anchor: 'Totals $159.4M and 1,329 jobs, as published. The parts are rounded, so they add to $159.5M and 1,330.',
+    sources: [SRC.cber], try: ['greenway-or-the-car', 'Greenway or the car?'],
   },
 ];
 
@@ -226,7 +226,7 @@ const CAL = [
       ['Spring break in Bentonville Schools: March 22–26, 2027.', SRC.schools],
     ],
     job: 'pick the week to start something', try: ['pick-the-week', 'Which week should we open?'],
-    paste: 'Starting a Saturday kids’ bike-skills class in Bentonville, one coach, 12 kids a session, four Saturdays in a row. The goal is local families who sign up again in the fall. Candidate start dates, from the calendar I keep: the Saturday that opens spring break, when many school families leave town and visitors arrive. The first Saturday in April, when the outdoor farmers’ market reopens on the square and families are back. The first Saturday in May, three weeks before school lets out, when weekends fill with graduations and Memorial Day.',
+    paste: 'Starting a Saturday kids’ bike-skills class in Bentonville, one coach, 12 kids a session, four Saturdays in a row. The goal is local families who sign up again in the fall. Candidate start dates, from the calendar I keep: the Saturday that opens spring break, when many school families leave town and visitors arrive. The second Saturday in April, when the outdoor farmers’ market reopens on the square and families are back. The first Saturday in May, three weeks before school lets out, when weekends fill with graduations and Memorial Day.',
   },
   {
     tide: 'The square comes back. First Friday and the outdoor Saturday market both return, and the trails are at their best.',
@@ -662,7 +662,7 @@ function card(parent, c) {
   htmlEl('span', { className: `badge ${c.kind}`, textContent: c.kind === 'primary' ? 'Primary source' : 'Generated' }, head);
   htmlEl('p', { className: 'sub', textContent: c.sub }, el);
   legend(el, c);
-  const svg = svgEl('svg', { class: 'chart', role: 'img', 'aria-label': `${c.title}. ${c.sub} The table below has every value.` }, el);
+  const svg = svgEl('svg', { class: 'chart', role: c.type === 'heat' ? 'img' : 'group', 'aria-label': `${c.title}. ${c.sub} The table below has every value.` }, el);
   ({ stack, columns, lines, heat })[c.type](svg, c);
   table(el, c);
   htmlEl('p', { className: 'source', textContent: c.anchor }, el);
@@ -709,6 +709,8 @@ function showMonth(i) {
     try {
       await navigator.clipboard.writeText(m.paste);
       copy.textContent = 'Copied';
+      clearTimeout(copy.reset);
+      copy.reset = setTimeout(() => { copy.textContent = 'Copy this case'; }, 2000);
     } catch {
       // Clipboard access can be refused; select the text so one keystroke copies it.
       getSelection().selectAllChildren(pre);

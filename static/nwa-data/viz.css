@@ -8,11 +8,11 @@
   --grid: #e7e7e7;
   --axis: #c2c2c2;
   --border: rgba(11, 11, 11, 0.10);
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
+  --series-1: #1e74d5;
+  --series-2: #cb4b0b;
+  --series-3: #00846a;
   --series-4: #f2a600;
-  --series-5: #ee7fac;
+  --series-5: #df1e6c;
   --ord-1: #84b9f3;
   --ord-2: #338ced;
   --ord-3: #2370cd;
@@ -35,11 +35,11 @@
     --grid: #303030;
     --axis: #474747;
     --border: rgba(255, 255, 255, 0.10);
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --series-3: #00a888;
+    --series-1: #1373dc;
+    --series-2: #c55116;
+    --series-3: #00846b;
     --series-4: #d28e05;
-    --series-5: #e24d8b;
+    --series-5: #dc2672;
     --ord-1: #6aabf1;
     --ord-2: #338ced;
     --ord-3: #2370cd;
@@ -129,6 +129,7 @@ path.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap:
 circle.dot { stroke: var(--surface-1); stroke-width: 2; }
 .hit { fill: transparent; cursor: default; }
 .hit:focus { outline: none; }
+.hit:focus-visible { stroke: var(--text-primary); stroke-width: 2; }
 .hover .mark, .hover .dot { opacity: 0.8; }
 .crosshair { stroke: var(--text-secondary); stroke-width: 1; }
 
