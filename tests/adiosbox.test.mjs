@@ -441,6 +441,17 @@ test('replies render as structured markdown and stay text-only', () => {
   assert.deepEqual(tabbed[0].items[0].blocks[0].items[0].children, ['nested']);
 });
 
+test('headings keep a closing-# rule and hostile long lines parse quickly', () => {
+  const headings = parseMarkdown('## Verdict ##\n# C#\n### Title #not closing');
+  assert.deepEqual(headings.map(block => [block.level, block.children]),
+    [[2, ['Verdict']], [1, ['C#']], [3, ['Title #not closing']]]);
+  const started = performance.now();
+  parseMarkdown(`# a${' '.repeat(50000)}b`);
+  parseMarkdown(' *x'.repeat(20000));
+  parseMarkdown('**x '.repeat(15000));
+  assert.ok(performance.now() - started < 1000, 'a model reply cannot freeze the page');
+});
+
 test('every experiment sits on a known shelf, and Start here picks real experiments', () => {
   const shelves = read('data/shelves.yaml');
   const keys = [...shelves.matchAll(/^  - key: (\S+)/gm)].map(match => match[1]);
@@ -490,10 +501,22 @@ test('every worked example with a section layout has the sections it names', () 
     const layout = yaml.match(/^layout:\n((?:  .*\n)+)/m)?.[1] ?? '';
     const sample = yaml.match(/^sampleResult: \|-\n((?:  .*\n|\n)+)/m)?.[1].replace(/^  /gm, '') ?? '';
     const labels = sections(parseMarkdown(sample)).sections.map(section => section.label.toLowerCase());
-    for (const [, role, label] of layout.matchAll(/^  (lead|pin|spread|checklist|takeaway): (.+)$/gm)) {
+    for (const [, role, label] of layout.matchAll(/^  (lead|pin|spread|checklist|takeaway|group): (.+)$/gm)) {
       assert.ok(labels.some(found => found.startsWith(label.toLowerCase())), `${file}: ${role} “${label}” is not in the sample`);
     }
+    // Tone keys match inline labels anywhere in the worked text, so a renamed label silently loses its tone.
+    const worked = yaml.replace(layout, '').toLowerCase();
+    for (const [, label] of (layout.match(/^  tones:\n((?:    .*\n)+)/m)?.[1] ?? '').matchAll(/^    (.+?): \S+$/gm)) {
+      assert.ok(worked.includes(label.toLowerCase()), `${file}: tone label “${label}” is not in the worked text`);
+    }
   }
+});
+
+test('every experiment link on the NWA data page names a real experiment', () => {
+  const slugs = new Set(readdirSync(new URL('data/experiments/', root)).map(name => name.replace(/\.yaml$/, '')));
+  const links = [...read('static/nwa-data/viz.js').matchAll(/try: \['([^']+)'/g)].map(match => match[1]);
+  assert.ok(links.length > 0, 'the page links some experiments');
+  for (const slug of links) assert.ok(slugs.has(slug), `static/nwa-data/viz.js links unknown experiment ${slug}`);
 });
 
 test('a failed graph step can be picked up without rerunning finished steps', async () => {
