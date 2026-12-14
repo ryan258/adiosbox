@@ -391,6 +391,10 @@ export function markDifferences(results) {
   const summary = results[0]?.closest('[data-versus]')?.querySelector('[data-part="difference-summary"]');
   if (summary) summary.textContent = '';
   if (results.length !== 2 || !results.every(result => result.dataset.source)) return;
+  // Compare like with like: two written samples, or two replies from this run. A fresh reply set
+  // against the other side's sample or previous result would report differences that mean nothing.
+  const kinds = results.map(({ dataset }) => (dataset.resultState === 'partial' ? 'live' : dataset.resultState));
+  if (kinds[0] !== kinds[1] || !['live', 'sample'].includes(kinds[0])) return;
   const pair = results.map(leaves);
   const different = unmatched(...pair.map(nodes => nodes.map(node => comparable(node.textContent))));
   if (summary) {

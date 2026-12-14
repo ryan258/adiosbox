@@ -513,7 +513,7 @@ function setupExperiment(experiment) {
       activeRequest = undefined;
       setRunActivity(experiment, pickupState ? 'ready to pick up' : undefined);
       buttons.forEach(button => { button.disabled = false; });
-      if (document.activeElement === cancel) run.focus();
+      if (document.activeElement === cancel) (pickupState ? pickupButton : run).focus();
       cancel.hidden = true;
     }
   });
@@ -960,13 +960,26 @@ for (const experiment of experiments) for (const example of experiment.querySele
 }
 
 // Full screen for the run record: a fixed-position overlay, so it works on every device. Esc closes it.
+// While it is open, everything behind it is inert, so Tab and screen readers stay inside the record.
+// The label names the action, so it is not also a toggle button.
 for (const record of document.querySelectorAll('[data-handoff-record]')) {
   const button = record.querySelector('[data-part="fullscreen"]');
   if (!button) continue;
+  let behind = [];
   const set = on => {
     record.classList.toggle('is-fullscreen', on);
-    button.setAttribute('aria-pressed', on);
     button.firstChild.textContent = on ? 'Exit full screen' : 'Full screen';
+    for (const node of behind) node.inert = false;
+    behind = [];
+    if (!on) return;
+    for (let node = record; node.parentElement; node = node.parentElement) {
+      for (const sibling of node.parentElement.children) {
+        if (sibling !== node && !sibling.inert) behind.push(sibling);
+      }
+    }
+    for (const node of behind) node.inert = true;
+    // Back or a catalog link would otherwise leave the page inert behind a hidden record.
+    window.addEventListener('hashchange', () => set(false), { once: true });
   };
   button.hidden = false;
   button.addEventListener('click', () => set(!record.classList.contains('is-fullscreen')));

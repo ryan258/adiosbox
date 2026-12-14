@@ -3,7 +3,7 @@
 // ponytail: hand-rolled subset; swap for a vetted parser plus sanitizer if replies need full CommonMark.
 
 const fence = /^\s*(```|~~~)/;
-const heading = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
+const headingStart = /^(#{1,6})\s+/;
 const rule = /^\s*([-*_])(\s*\1){2,}\s*$/;
 const bullet = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
 const quote = /^\s*>\s?(.*)$/;
@@ -18,7 +18,12 @@ const inlinePattern = new RegExp([
   '\\[([^\\]\\n]+)\\]\\((https?://[^\\s)]+)\\)',
 ].join('|'), 'g');
 
+// The emphasis patterns rescan to the line end when a marker never closes, so cost grows with the
+// square of the line. Very long lines stay plain text; real replies wrap far sooner.
+const inlineLimit = 20000;
+
 export function parseInline(text) {
+  if (text.length > inlineLimit) return [text];
   const nodes = [];
   let last = 0;
   for (const match of text.matchAll(inlinePattern)) {
@@ -41,7 +46,19 @@ export function inlineLines(lines) {
 
 const cells = line => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => parseInline(cell.trim()));
 const indentOf = line => line.match(/^\s*/)[0].replace(/\t/g, '    ').length;
-const startsBlock = line => fence.test(line) || heading.test(line) || rule.test(line) || bullet.test(line) || quote.test(line);
+// Linear on purpose: a lazy-capture regex for the closing #s took seconds on a long run of spaces.
+function readHeading(line) {
+  const start = headingStart.exec(line);
+  if (!start) return null;
+  const text = line.slice(start[0].length).trimEnd();
+  let end = text.length;
+  while (end && text[end - 1] === '#') end -= 1;
+  // A closing # run counts only after whitespace (or when it is all there is), so "C#" keeps its #.
+  const closed = end === 0 || /\s/.test(text[end - 1]);
+  return { level: start[1].length, text: closed ? text.slice(0, end).trimEnd() : text };
+}
+
+const startsBlock = line => fence.test(line) || headingStart.test(line) || rule.test(line) || bullet.test(line) || quote.test(line);
 
 export function parseMarkdown(text) {
   const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
@@ -59,9 +76,9 @@ export function parseMarkdown(text) {
       i += 1;
       continue;
     }
-    const headingMatch = line.match(heading);
+    const headingMatch = readHeading(line);
     if (headingMatch) {
-      blocks.push({ type: 'heading', level: headingMatch[1].length, children: parseInline(headingMatch[2]) });
+      blocks.push({ type: 'heading', level: headingMatch.level, children: parseInline(headingMatch.text) });
       i += 1;
       continue;
     }

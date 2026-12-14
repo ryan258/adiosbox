@@ -244,7 +244,7 @@ export function setupLab(experiment, ui) {
       setRunActivity(experiment, recoverable ? 'ready to pick up' : undefined);
       run.disabled = false;
       if (repairRun) repairRun.disabled = false;
-      if (document.activeElement === cancel) button.focus();
+      if (document.activeElement === cancel) (recoverable ? pickup : button).focus();
       cancel.hidden = true;
     }
   }
@@ -388,6 +388,8 @@ export function setupLab(experiment, ui) {
     } catch (error) {
       visibility.revealed = true;
       refreshCallTrace();
+      // The trace now shows the finished answer, so a pick-up could not be blind. Start over instead.
+      calls.clear();
       throw error;
     }
     const reverse = crypto.getRandomValues(new Uint8Array(1))[0] % 2;
@@ -622,5 +624,9 @@ export function setupLab(experiment, ui) {
     copy(runRecordText(trace), copyStatus, 'Run record copied.', 'Select the run record text and copy it.');
   });
   cancel?.addEventListener('click', () => cancelRun('Run canceled.'));
-  return () => cancelRun(keyClearedReason);
+  return () => {
+    cancelRun(keyClearedReason);
+    clearPickup();
+    calls.clear();
+  };
 }

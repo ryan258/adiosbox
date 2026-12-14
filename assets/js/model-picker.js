@@ -125,10 +125,12 @@ export function setupModelPicker(picker) {
     options.hidden = matches.length === 0;
     input.setAttribute('aria-expanded', String(!options.hidden));
 
-    if (catalogState === 'loading') status.textContent = 'Loading models…';
-    else if (catalogState === 'error') status.textContent = 'Model suggestions are unavailable. You can still paste a full model ID.';
-    else if (!matches.length) status.textContent = 'No matches. You can enter a full model ID.';
-    else status.textContent = `${matches.length} model suggestions. Use the arrow keys to choose.`;
+    const message = catalogState === 'loading' ? 'Loading models…'
+      : catalogState === 'error' ? 'Model suggestions are unavailable. You can still paste a full model ID.'
+      : !matches.length ? 'No matches. You can enter a full model ID.'
+      : `${matches.length} model suggestions. Use the arrow keys to choose.`;
+    // Rewriting the same text re-announces it on every keystroke in some screen readers.
+    if (status.textContent !== message) status.textContent = message;
   }
 
   input.addEventListener('focus', async () => {

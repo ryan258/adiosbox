@@ -83,7 +83,7 @@
             <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">Get a key</a>
           </div>
           <div class="key-row">
-            <input id="api-key" type="password" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="key-help">
+            <input id="api-key" type="password" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="key-help" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
             <button class="secondary" type="button" id="clear-key">Clear</button>
           </div>
           <p id="key-help" class="help">Kept on this page only, never saved. Gone when you reload or clear it. A run sends your key, input, and prompt straight to OpenRouter.</p>
@@ -119,8 +119,10 @@
         <label for="handoff-destination">Next experiment</label>
         <select id="handoff-destination" required>
           <option value="">Choose an experiment</option>
-          {{ range $experiments }}
-          <option value="{{ .slug }}">{{ .title }}</option>
+          {{ range hugo.Data.shelves.shelves }}
+          <optgroup label="{{ .title }}">
+            {{ range where $experiments "shelf" .key }}<option value="{{ .slug }}">{{ .title }}</option>{{ end }}
+          </optgroup>
           {{ end }}
         </select>
         <label for="handoff-text">Text to carry forward</label>
