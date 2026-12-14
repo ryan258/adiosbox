@@ -14,6 +14,7 @@ Imagine a science fair. Every table has one experiment, a card that explains it,
 - **The card** is the description and the prompt you can peek at.
 - **The photo** is the written sample: a real-looking result you can read without running anything.
 - **The batteries** are your OpenRouter key. It pays for the AI model that does the work.
+- **The guess** is your prediction. Make a guess before you look, then press **Reveal & investigate** to see if you were right. It works without batteries, and the AI never sees your guess.
 
 ## The pieces, in kid words
 

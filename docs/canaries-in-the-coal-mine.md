@@ -29,7 +29,7 @@ Use the follow-up to measure mistakes, review time, and the cases that still nee
 3. **Download the run record** before leaving. The download carries the grader revision, case ID, requested and reported model details, and attempts.
 4. **Log the result.** The local launcher logs every run to `runs/` in your Adiosbox data folder, and the canary's **Run history** panel lists them newest first: when, model, run number, case, verdict, and passes out of three. Use **Repeat and compare models** to run a new model next to the one you last trusted in a single pass. Copy anything worth keeping long term into the table at the end of this file, with the model and provider and revisions.
 
-Run the full shelf when a new frontier model or a major version ships. Between releases, one run a quarter catches quiet provider updates. That's 13 cases at 3 calls each, so 39 base calls per sweep. Any automatic free-model retries are additional.
+Run the full shelf when a new frontier model or a major version ships. Between releases, one run a quarter catches quiet provider updates. That's 18 cases at 3 calls each (the 13 originals plus five advanced cases), so 54 base calls per sweep. Original IDs, prompts and keys are unchanged; the advanced cases log separately. See [prediction coverage](prediction-coverage.md#benchmark-generations). Any automatic free-model retries are additional.
 
 ## How to read a verdict
 

@@ -224,6 +224,12 @@ Open [Shapeshifting orchestrator](http://127.0.0.1:1313/#shapeshifting-orchestra
 
 The [LangGraph shapeshifting chain](http://127.0.0.1:1313/#langgraph-shapeshifting-chain) has the same approval workflow. Inside each specialist subgraph, one node proposes a role and another does the work in that role. A code node checks that the handoff has text and fits its length limit. The record shows these steps individually. A full run uses six requests for two specialists or eight for three.
 
+## Predict, run, reveal
+
+Every experiment opens with a short prediction. Click a choice or focus it and press its letter. **E · Custom** lets you type or dictate your own. You can skip it. **Reveal & investigate** works without a key: it shows the reasoning, a check for your own input, and a twist to try. Loading a twist never calls a model, and the model never sees your prediction. If you change the task, you get investigation questions instead of the original automatic verdict.
+
+**Challenge this answer** sends the case and current response to the main model for one extra call, which can cost credits. Its critique stays out of benchmark scores. In the local launcher, **Save case** keeps your prediction, response, review and twist, and a saved proposal can **Resume at approval** by replaying locally and waiting for a new decision. Exports include that private text. See [prediction coverage](prediction-coverage.md) for the catalog map and recovery checks.
+
 ## Change one fact and save the case
 
 Start with the cancellation example in **Change one fact**. The shared scenario has one `{{fact}}` marker. The baseline says **24 hours** and should get full credit. The changed case says **23 hours and 59 minutes** and should get no credit. Both answers should keep `Mina | R184`. The prompt tells the model which decision wording and invariant to return. The expectation fields stay in the workbench for code to check afterward.
