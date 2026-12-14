@@ -1,0 +1,39 @@
+<template id="prediction-template">
+  <section class="prediction" aria-label="Prediction and reveal">
+    <p class="prediction-step">01 · Predict <span>Optional</span></p>
+    <h3 data-predict="question"></h3>
+    <div class="prediction-options" role="group" aria-label="Choose a prediction"></div>
+    <label hidden>My prediction
+      <textarea data-predict="custom" rows="3" maxlength="4000" placeholder="Type or dictate your prediction…" autocomplete="off"></textarea>
+    </label>
+    <button type="button" class="text-button" data-predict="skip">Skip prediction</button>
+    <p class="help">Run below or reveal without a key. Your prediction stays on this device.</p>
+    <p role="status" data-predict="warning"></p>
+    <details data-predict="saved" hidden>
+      <summary>Saved response · read without another call</summary>
+      <pre class="result" data-predict="answer"></pre>
+    </details>
+    <button type="button" class="secondary" data-predict="resume" hidden>Resume at approval · no new call</button>
+    <details data-predict="reveal">
+      <summary>Reveal &amp; investigate</summary>
+      <p data-predict="pick"></p>
+      <strong data-predict="conclusion"></strong>
+      <p data-predict="reason"></p>
+      <p data-predict="check"></p>
+      <details data-predict="reference">
+        <summary>Written solution · original example</summary>
+        <pre class="result" data-predict="written"></pre>
+      </details>
+      <div data-predict="reviewBox" hidden>
+        <button type="button" class="secondary" data-predict="review">Challenge this answer · 1 extra call</button>
+        <p class="help" data-predict="cost"></p>
+        <p role="status" data-predict="status"></p>
+        <pre class="result" data-predict="opinion"></pre>
+      </div>
+      <p class="prediction-step">One more twist</p>
+      <p data-predict="twist"></p>
+      <button type="button" class="secondary" data-predict="try"></button>
+    </details>
+    <button type="button" class="text-button" data-predict="back" hidden>Return to previous challenge</button>
+  </section>
+</template>

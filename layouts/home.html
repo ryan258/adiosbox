@@ -1,4 +1,7 @@
-{{- $experiments := sort hugo.Data.experiments "order" -}}
+{{- $experiments := slice -}}
+{{- range sort hugo.Data.experiments "order" -}}
+  {{- $experiments = $experiments | append (partial "play-contract.html" .) -}}
+{{- end -}}
 {{- partial "validate-catalog.html" (dict "experiments" $experiments "shelves" hugo.Data.shelves) -}}
 {{- $local := and (eq hugo.Environment "local") (hasPrefix site.BaseURL "http://127.0.0.1:") -}}
 <!doctype html>
@@ -95,7 +98,9 @@
 
     {{ if $local }}{{ partial "case-library.html" . }}{{ end }}
 
+    {{ partial "prediction.html" . }}
     {{ range $experiments }}
+      <textarea id="play-{{ .slug }}" hidden>{{ index hugo.Data.plays .slug | jsonify }}</textarea>
       {{ if .lab }}{{ partial "lab-experiment.html" . }}{{ else if .graph }}{{ partial "graph-experiment.html" . }}{{ else }}{{ partial "experiment.html" . }}{{ end }}
     {{ end }}
     <p class="back-to-catalog"><a href="#experiments">← All experiments</a></p>

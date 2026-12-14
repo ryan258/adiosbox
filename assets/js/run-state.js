@@ -46,6 +46,7 @@ export function beginRun(experiment, signal, output, previous) {
   if (signal) runsBySignal.set(signal, run);
   if (output) linkRunOutput(output, run);
   latestRuns.set(experiment, run);
+  if (experiment.dispatchEvent) experiment.dispatchEvent(new Event('play-start'));
   return run;
 }
 

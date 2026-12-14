@@ -8,6 +8,7 @@
   <summary>{{ index (dict "beer" "Beer example" "canary" "Canary" "haywire" "Brewery mishap") .kind }} · {{ $example.title }}</summary>
   <h3>{{ cond $canary "Canary input" "Sample input" }}</h3>
   <pre class="result" data-example-input>{{ $example.input }}</pre>
+  <details><summary>Reveal the written check</summary>
   {{- if $canary }}
   <h3>Pass check</h3>
   <p class="result">{{ $example.check }}</p>
@@ -17,6 +18,7 @@
   <h3>Written result</h3>
   <p class="result" data-example-result>{{ $example.result }}</p>
   {{- end }}
+  </details>
   <textarea data-example-setup hidden>{{ dict "fields" ($example.fields | default dict) "minutes" ($example.minutes | default 0) | jsonify }}</textarea>
 </details>
 <button type="button" class="secondary" data-load-example hidden>Load {{ $name }}<span class="visually-hidden"> · {{ $example.title }}</span></button>

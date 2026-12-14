@@ -256,7 +256,7 @@ export function setupLab(experiment, ui) {
       if (key !== 'provider') fields.get(key).value = selected.fields?.[key] || sample || '';
     }
     loadedState = sampleState();
-    experiment.dispatchEvent(new Event('setup-changed'));
+    experiment.dispatchEvent(new CustomEvent('setup-changed', { detail: { sampleId: selected.id || 'sample-' + part('prompt-sample').value } }));
     setStatus(status, `Loaded ${selected.title}.`);
   });
 
@@ -635,6 +635,26 @@ export function setupLab(experiment, ui) {
   }
 
   if (blindForm) {
+    // Store only the two answer texts, model labels and order, never call receipts.
+    const saveBlind = () => {
+      if (!blind || blindForm.hidden) return;
+      const { answers, order, firstScores } = blind;
+      experiment.dispatchEvent(new CustomEvent('blind-progress', { detail: {
+        answers: answers.map(({content, reportedModel, requestedModel}) => ({content, reportedModel, requestedModel})),
+        order: [...order], firstScores, scores: [part('score-a').value, part('score-b').value],
+      } }));
+    };
+    experiment.addEventListener('run-settled', saveBlind);
+    blindForm.addEventListener('input', saveBlind);
+    experiment.addEventListener('restore-blind', ({detail}) => {
+      blind = { ...detail, order: [...detail.order], visibility: { revealed: false } };
+      part('frozen-rubric').textContent = fields.get('rubric').value;
+      part('blind-swap').disabled = Boolean(blind.firstScores);
+      showBlindAnswers();
+      [part('score-a').value, part('score-b').value] = detail.scores;
+      blindForm.hidden = false;
+      setStatus(status, 'Restored blind answers. Rate both before revealing the models.');
+    });
     part('blind-swap').addEventListener('click', () => {
       if (!blind || blind.firstScores) return;
       const ratings = scores();
@@ -643,6 +663,7 @@ export function setupLab(experiment, ui) {
       blind.order.reverse();
       showBlindAnswers();
       part('blind-swap').disabled = true;
+      saveBlind();
       setStatus(status, 'Answers swapped. Rate them again before revealing the models.');
       part('score-a').focus();
     });
@@ -667,6 +688,7 @@ export function setupLab(experiment, ui) {
         : 'The models are revealed.';
       setStatus(status, preference);
       blindForm.hidden = true;
+      experiment.dispatchEvent(new Event('blind-revealed'));
       run.focus();
     });
   }

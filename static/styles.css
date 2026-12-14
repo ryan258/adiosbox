@@ -461,3 +461,38 @@ body:has(.output.is-fullscreen) { overflow: hidden; }
 .experiment[data-layout] .inputs textarea[data-part="notes"] { max-width: 48rem; }
 .pickup { border-color: #f0c9b8; background: #fff8f4; }
 .pickup .model-picker { margin-top: .6rem; }
+
+/* The prediction belongs beside the input and works without a pointer. */
+.prediction {
+  padding: 1rem; margin: 1rem 0; min-width: 0; overflow-wrap: anywhere;
+  background: var(--wash); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+}
+.prediction .prediction-step {
+  font: 700 .95rem var(--letter); letter-spacing: .055em; text-transform: uppercase; color: var(--accent-deep);
+}
+.prediction-step span { color: var(--muted); font-weight: 400; }
+.prediction h3 { margin: .4rem 0 .8rem; font: 700 1.18rem/1.35 var(--letter); }
+.prediction-options { display: grid; gap: .45rem; }
+.prediction-options button {
+  display: flex; gap: .75rem; align-items: baseline; text-align: left; padding: .65rem .85rem;
+  border: 1px solid var(--field); color: var(--ink); background: var(--paper); font: 1rem/1.4 var(--letter);
+}
+.prediction-options button:is(:hover,:focus-visible) { background: var(--tint); }
+.prediction-options button[aria-pressed=true] { color: white; background: var(--accent-deep); }
+.prediction-options button[aria-pressed=true]::after { content: '✓'; margin-left: auto; }
+.prediction :is(button,summary) { min-height: 44px; }
+.prediction summary { cursor: pointer; padding: .65rem 0; color: var(--accent-deep); font: 700 1.06rem var(--letter); }
+.prediction details { margin-top: .65rem; border-top: 1px solid var(--line); }
+.prediction p:not(:empty), .prediction label:not([hidden]) { display: block; margin: .55rem 0; }
+.prediction pre { white-space: pre-wrap; max-height: 28rem; overflow: auto; }
+.prediction pre:empty { display: none; }
+.prediction [data-predict=warning] { font-weight: bold; }
+
+/* With scripts disabled the free worked examples remain in the document flow. */
+.workbench.awaiting-prediction { display: block; }
+.workbench.awaiting-prediction > :is(.output, .comparison-results, .pair-more, .versus-note) { display: none; }
+.workbench.awaiting-prediction .inputs { max-width: 54rem; margin-inline: auto; }
+.prediction + details > summary { cursor: pointer; padding-block: .6rem; }
+@media (min-width: 48rem) {
+  .awaiting-prediction .prediction-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

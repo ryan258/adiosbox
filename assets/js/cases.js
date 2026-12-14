@@ -1,3 +1,5 @@
+import { cleanProgress } from './play-state.js';
+import { progressFor, restoreProgress } from './predict.js';
 import limits from '../limits.json' with { type: 'json' };
 import { graphLabModes, isRunBusy } from './run-state.js';
 import { hasDiskStore, loadDiskCases, saveDiskCases } from './store.js';
@@ -38,7 +40,7 @@ export function cleanCase(value) {
     throw new Error('The saved fact-test checks have an invalid format.');
   }
   const { id, experiment, name, expected, model, revision, graphRevision, savedAt } = value;
-  return { id, experiment, name, expected, model, revision, graphRevision, savedAt, fields: Object.fromEntries(fields), receipt };
+  return { id, experiment, name, expected, model, revision, graphRevision, savedAt, fields: Object.fromEntries(fields), receipt, progress: cleanProgress(value.progress) };
 }
 
 export function confirmSetupReplacement(experiment, message = '') {
@@ -252,6 +254,7 @@ export function setupCases(experiments, model, openExperiment) {
       const receipt = matchingCaseReceipt(setup, revision, lastRun, openedCases.get(saving));
       record = cleanCase({
         ...setup,
+        progress: progressFor(saving),
         receipt,
         id: opened?.id ?? crypto.randomUUID(),
         experiment: saving.id,
@@ -318,6 +321,7 @@ export function setupCases(experiments, model, openExperiment) {
     context.hidden = false;
     recentChecks.delete(experiment);
     experiment.dispatchEvent(new CustomEvent('case-restored', { detail: draft ? { draft: true } : record }));
+    restoreProgress(experiment, record, revisionChanged);
     show(status, draft ? 'Restored your latest draft.' : `Opened ${record.name}.`);
     const coldForm = experiment.querySelector('[data-part="cold-form"]');
     const firstField = coldForm && !coldForm.hidden
@@ -351,6 +355,7 @@ export function setupCases(experiments, model, openExperiment) {
     try {
       const record = cleanCase({
         ...readCaseSetup(experiment, model.value),
+        progress: progressFor(experiment),
         id: draftId, experiment: experiment.id, savedAt: Date.now(),
         name: experiment.querySelector('h2').textContent,
         expected: experiment.dataset.caseExpected || '',
@@ -425,6 +430,7 @@ export function setupCases(experiments, model, openExperiment) {
     for (const name of ['input', 'change']) experiment.addEventListener(name, event => {
       if (fields.has(event.target)) keepSetup(experiment);
     });
+    experiment.addEventListener('progress-changed', () => keepSetup(experiment));
     experiment.addEventListener('setup-changed', () => keepSetup(experiment));
   }
 

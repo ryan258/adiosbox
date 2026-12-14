@@ -1,3 +1,4 @@
+import { setupPrediction } from './predict.js';
 import limits from '../limits.json' with { type: 'json' };
 import { runOutputs } from './run-export.js';
 import { hasDiskStore, logRun } from './store.js';
@@ -153,6 +154,9 @@ async function completeOnce({
       reportedProvider: result.reportedProvider || null,
       usage: result.usage ?? null,
     });
+    if (finishAttempt.runId && !visibility) document.getElementById(experiment)?.dispatchEvent(new CustomEvent('play-reply', {
+      detail: { id: finishAttempt.runId, text: [step, result.reportedModel || modelId, result.content].join('\n') },
+    }));
     return { ...result, receipt: {
       runId: finishAttempt.runId,
       attemptNumber: finishAttempt.attemptNumber,
@@ -554,6 +558,19 @@ function setupGraph(experiment) {
   const sampleTitle = traceTitle.textContent;
   const sampleMeta = traceMeta.textContent;
   let active;
+  let resumePoint;
+  function checkpoint() {
+    if (!active?.paused || !active.prepared || active.source !== sourceInputs()) return;
+    const edits = editableBrief ? briefFields.map(name => agentFields[name].value) : [];
+    experiment.dispatchEvent(new CustomEvent('play-checkpoint', { detail: { ...active.prepared, edits } }));
+  }
+  choices.addEventListener('input', checkpoint);
+  experiment.addEventListener('resume-approval', event => {
+    if (active || !local || event.detail.input !== notes.value.trim()) return;
+    resumePoint = event.detail;
+    try { part('experiment-form').requestSubmit(run); }
+    finally { resumePoint = undefined; }
+  });
   const recordOutput = trace.closest('[data-handoff-record]');
   const sourceInputs = () => JSON.stringify([notes.value, minutes?.value]);
   const runBudget = part('run-budget');
@@ -655,11 +672,16 @@ function setupGraph(experiment) {
           part('agent-question').textContent = proposal.question || 'Extra context';
           setStatus(runStatus, orchestrated ? 'Chain proposed. Review it and decide whether to continue.'
             : 'Assignment ready. Review it and decide whether to continue.');
+          if (active.replay?.edits.length === briefFields.length) {
+            briefFields.forEach((name, i) => { agentFields[name].value = active.replay.edits[i]; });
+          }
           agentFields.role.focus();
         } else {
           setStatus(runStatus, 'Paused. Choose how to continue or stop here.');
           choices.querySelector('button').focus();
         }
+        active.replay = undefined;
+        checkpoint();
         return;
       }
       if (result.stopped) {
@@ -737,7 +759,7 @@ function setupGraph(experiment) {
 
     if (active) finishRun();
     const controller = new AbortController();
-    const current = { controller, paused: false, apiKey, roleModels, source: sourceInputs() };
+    const current = { replay: resumePoint, controller, paused: false, apiKey, roleModels, source: sourceInputs() };
     active = current;
     current.runRecord = beginRun(experiment, controller.signal, recordOutput);
     trace.replaceChildren();
@@ -760,10 +782,20 @@ function setupGraph(experiment) {
           // A pick-up swaps in a new controller, key, and model selection, so read them from the run each call.
           const modelId = current.roleModels.get(node).id;
           const { controller: attempt } = current;
+          // Replay the saved proposal through the graph's own validators. Fail
+          // closed if the graph asks for any other node before the approval.
+          if (current.replay) {
+            if (node !== current.replay.node || current.prepared) throw new Error('The saved approval no longer matches this graph.');
+            current.prepared = current.replay;
+            return { content: current.replay.content, reportedModel: current.replay.model, requestedModel: current.replay.model };
+          }
           const result = await withCallDeadline(attempt, () => complete({
             input: nodeInput, prompt, modelId, apiKey: current.apiKey, signal: attempt.signal, experiment: experiment.id, step: node,
             includeUsage: true,
           }));
+          if (['prepare','profile','plan'].includes(node)) {
+            current.prepared = { input, content: result.content, model: result.reportedModel || modelId, node };
+          }
           return { ...result, requestedModel: modelId };
         },
       });
@@ -812,6 +844,7 @@ function setupGraph(experiment) {
     const selection = editableBrief ? approvedAssignment() : choice;
     if (!selection) return;
     active.paused = false;
+    experiment.dispatchEvent(new Event('approval-used'));
     cancel.focus();
     choices.hidden = true;
     setStatus(runStatus, orchestrated ? 'Running the approved chain…'
@@ -964,6 +997,10 @@ function openExperiment(experiment, notes) {
   focusExperiment(experiment, notes);
 }
 
+for (const panel of experiments) {
+  const card = JSON.parse(document.getElementById('play-' + panel.id).value);
+  cancelRequests.push(setupPrediction(panel, { model, key, local, modelIdPattern, completeOnce, card }));
+}
 setupHandoff(experiments, openExperiment);
 if (local) setupCases(experiments, model, openExperiment);
 
@@ -987,7 +1024,7 @@ for (const experiment of experiments) for (const example of experiment.querySele
     for (const field of editableFields) {
       field.value = values[field.dataset.caseField] ?? field.defaultValue;
     }
-    experiment.dispatchEvent(new Event('setup-changed'));
+    experiment.dispatchEvent(new CustomEvent('setup-changed', { detail: { sampleId: example.dataset.example } }));
     experiment.dispatchEvent(new Event('example-loaded'));
     setStatus(status, `${name[0].toUpperCase()}${name.slice(1)} loaded. Review the input and model picks before running.`);
     notes.focus();

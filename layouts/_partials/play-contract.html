@@ -1,0 +1,19 @@
+{{- /* Keep the same audit in the visible prompt and the runtime spec.
+      Lab controls and original benchmark prompts stay byte-for-byte intact. */ -}}
+{{- $entry := . -}}
+{{- $card := index hugo.Data.plays .slug -}}
+{{- if or (not $card.question) (lt (len $card.options) 2) (gt (len $card.options) 4) (not $card.reason) (not $card.check) (not $card.probe.options) -}}
+  {{- errorf "Missing prediction or reveal for %s" .slug -}}
+{{- end -}}
+{{- with $card.audit -}}
+  {{- $audit := printf "\n\nBefore responding, check the following against the supplied facts where applicable. %s Keep the required format and length. Do not add a separate audit." $card.check -}}
+  {{- if $entry.graph -}}
+    {{- $targets := dict "route" "classify" "fork" "merge" "tree" "finish" "revise" "draft" "checkpoint" "prepare" "ledger" "draft" "adaptive" "execute" "orchestrated" "assemble" "orchestrated-subgraphs" "assemble" -}}
+    {{- $node := index $targets $entry.graph.mode -}}
+    {{- $prompt := (index $entry.graph.nodes $node).prompt -}}
+    {{- $entry = merge $entry (dict "graph" (dict "nodes" (dict $node (dict "prompt" (print $prompt $audit))))) -}}
+  {{- else -}}
+    {{- $entry = merge $entry (dict "instructions" (print $entry.instructions $audit)) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $entry -}}
