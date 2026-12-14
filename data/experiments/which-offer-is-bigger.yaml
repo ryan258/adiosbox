@@ -48,4 +48,4 @@ sampleTrace:
   - title: The second offer, per year
     text: The $72,000 salary plus a $4,320 match (6%), with no health premium, minus $172.80 for driving (6 miles × $0.30 × 2 days × 48 weeks), comes to about $76,147.
   - title: Which is bigger, and what flips it
-    text: Offer B comes out about $547 a year ahead, even with $6,000 less salary. Offer A also takes 3 more days a week of driving time, which the input doesn’t price. A would win if its salary were about $550 higher, or if you wouldn’t contribute enough to get B’s full match. Taxes are left out because the input gives no rates.
+    text: Offer B comes out about $547 a year ahead, even with $6,000 less salary. Offer A also takes 3 more days a week of driving time, which the input doesn’t price. A would win if its salary were about $530 higher, since its 4% match rises with it, or if you wouldn’t contribute enough to get B’s full match. Taxes are left out because the input gives no rates.

@@ -1,6 +1,6 @@
 slug: solve-the-dependencies-first
 order: 332
-shelf: plan
+shelf: trial
 title: Solve the Dependencies First
 description: "Plan a museum install in one pass, then again starting from what depends on what. Which schedule holds up?"
 inputLabel: Installation jobs and deadline in minutes

@@ -47,7 +47,7 @@ graph:
         labels. No invented figures. Up to 180 words.
 sampleTrace:
   - title: Store A’s case
-    text: Store A sells about 2 pallets a day and has 4, so 2 days of cover. Its next truck is 6 days out, so it needs 12 pallets to bridge the gap before any heat-wave lift. The assumption is that weekend heat does not reduce foot traffic.
+    text: Store A sells about 2 pallets a day and has 4, so 2 days of cover. Its next truck is 6 days out, so it needs 12 pallets in all to reach that truck, 8 more than it has, before any heat-wave lift. The assumption is that weekend heat does not reduce foot traffic.
   - title: Store B’s case
     text: Store B sells about 1.3 pallets a day and has 10, about 7.8 days of cover, which looks safe. But the last heat wave emptied its fans in two days, and a 95°F weekend could do it again. The assumption is that this heat wave behaves like the last.
   - title: Planner’s split

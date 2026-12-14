@@ -657,7 +657,7 @@ the-doors-open-crunch:
   title: Forty minutes before the game-day doors
   minutes: 40
   input: >-
-    Two bartenders share 40 minutes before the taproom opens for the Razorbacks game. Must finish: tap and taste the first two kegs (12 minutes) and set the sanitizer buckets (8 minutes). Should finish: chalk the new tap list (15 minutes) and polish glasses for the first rush (20 minutes). Can wait: reorganize the sticker drawer (25 minutes).
+    Two bartenders have 40 labor-minutes between them before the taproom opens for the Razorbacks game. Must finish: tap and taste the first two kegs (12 minutes) and set the sanitizer buckets (8 minutes). Should finish: chalk the new tap list (15 minutes) and polish glasses for the first rush (20 minutes). Can wait: reorganize the sticker drawer (25 minutes).
   result: >-
     12 min · Tap and taste the first two kegs. 8 min · Set the sanitizer buckets. 15 min · Chalk the new tap list. 5 min · Polish glasses for the first rush, then stop. Hold the sticker drawer. Total scheduled is 40 of 40 minutes.
 the-curb-pileup:
@@ -795,7 +795,7 @@ will-the-slow-months-sink-us:
   input: >-
     Our Bentonville taproom clears this much each quarter before fixed bills: winter (Dec–Feb) $24,000, spring (Mar–May) $42,000, summer (Jun–Aug) $39,000, fall (Sep–Nov) $45,000. Fixed bills are $36,000 a quarter for rent, the loan, and salaries. We start December with $5,000 in the bank.
   result: >-
-    The agent first says the year clears $150,000 against $144,000 in bills, $6,000 ahead, so winter is covered. The checker sends it back: winter alone falls $12,000 short, and $5,000 in the bank leaves the balance at −$7,000 by the end of February. Revised: the balance recovers to −$1,000 after spring, $2,000 after summer, and $11,000 after fall. Carry $12,000 of the $18,000 the other three quarters clear into December.
+    The agent first says the year clears $150,000 against $144,000 in bills, $6,000 ahead, so winter is covered. The checker sends it back: winter alone falls $12,000 short, and $5,000 in the bank leaves the balance at −$7,000 by the end of February. Revised: the balance recovers to −$1,000 after spring, $2,000 after summer, and $11,000 after fall. That leaves next winter $1,000 short of the $12,000 it needs. Start December with $1,000 more, or trim winter by $1,000.
 growing-or-carried:
   title: Did the mug club grow, or did Bentonville?
   input: |-

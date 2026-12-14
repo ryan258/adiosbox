@@ -3,7 +3,7 @@ order: 90
 shelf: plan
 layout:
   tones:
-    Earliest signal: ask
+    Earliest sign: ask
 title: Pre-mortem with tripwires
 description: "Pretend the plan already failed. Work out how, then turn each way it failed into an early warning sign."
 inputLabel: Plan, constraints, and launch date

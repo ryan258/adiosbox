@@ -18,22 +18,48 @@
   {{- if or (not .slug) (not (findRE `^[a-z0-9]+(-[a-z0-9]+)*$` .slug)) (isset $bySlug .slug) -}}
     {{- errorf "Adiosbox catalog: invalid or duplicate slug %q" .slug -}}
   {{- end -}}
-  {{- if or (not .order) (in $orders .order) -}}{{- errorf "Adiosbox catalog: invalid or duplicate order for %s" .slug -}}{{- end -}}
+  {{- if or (not (findRE `^[1-9][0-9]*$` (string .order))) (in $orders .order) -}}{{- errorf "Adiosbox catalog: invalid or duplicate order for %s" .slug -}}{{- end -}}
   {{- $orders = $orders | append .order -}}
   {{- $bySlug = merge $bySlug (dict .slug .) -}}
   {{- if or (not .title) (not .description) (not (len (where $shelves.shelves "key" .shelf))) -}}
     {{- errorf "Adiosbox catalog: missing title, description, or valid shelf for %s" .slug -}}
   {{- end -}}
+  {{- if not (and .inputLabel .placeholder) -}}{{- errorf "Adiosbox catalog: %s needs an input label and placeholder" .slug -}}{{- end -}}
+  {{- if and .chain (not .stageOne) -}}{{- errorf "Adiosbox catalog: %s needs a stageOne label for step 1" .slug -}}{{- end -}}
+  {{- if and .graph (not .method) -}}{{- errorf "Adiosbox catalog: %s needs a method note" .slug -}}{{- end -}}
+  {{- if and (eq (index (.graph | default dict) "mode") "ledger") (not .sampleMinutes) -}}{{- errorf "Adiosbox catalog: %s needs sampleMinutes" .slug -}}{{- end -}}
+  {{- if and .lab (not (and .lab.help .lab.runLabel)) -}}{{- errorf "Adiosbox catalog: %s needs lab help and a run label" .slug -}}{{- end -}}
 {{- end -}}
+{{- $seen := slice -}}
 {{- range $shelves.startHere -}}
-  {{- if not (isset $bySlug .) -}}{{- errorf "Adiosbox catalog: unknown Start here experiment %s" . -}}{{- end -}}
+  {{- if or (not (isset $bySlug .)) (in $seen .) -}}{{- errorf "Adiosbox catalog: unknown or repeated Start here experiment %s" . -}}{{- end -}}
+  {{- $seen = $seen | append . -}}
+{{- end -}}
+{{- $numbers := dict "Two" 2 "Three" 3 "Four" 4 "Five" 5 "Six" 6 "Seven" 7 "Eight" 8 "Nine" 9 "Ten" 10 "Eleven" 11 "Twelve" 12 -}}
+{{- $keys := slice -}}
+{{- range $shelves.shelves -}}
+  {{- $count := len (where $experiments "shelf" .key) -}}
+  {{- if or (not .key) (in $keys .key) (eq $count 0) -}}{{- errorf "Adiosbox catalog: shelf %q is missing, repeated, or empty" .key -}}{{- end -}}
+  {{- $keys = $keys | append .key -}}
+  {{- /* A capitalized count in a blurb ("Six ways…") must match the shelf. */ -}}
+  {{- $blurbKey := .key -}}
+  {{- range findRESubmatch `\b(Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve) ` .blurb -}}
+    {{- $said := index $numbers (index . 1) -}}
+    {{- if ne $said $count -}}{{- errorf "Adiosbox catalog: the %s shelf blurb says %d but the shelf has %d" $blurbKey $said $count -}}{{- end -}}
+  {{- end -}}
 {{- end -}}
 {{- range $experiments -}}
   {{- $entry := . -}}
   {{- $graphMode := index (.graph | default dict) "mode" | default "" -}}
   {{- $maxInput := partial "input-limit.html" . -}}
+  {{- $fieldKeys := slice -}}
+  {{- with .lab -}}{{- range .fields -}}{{- $fieldKeys = $fieldKeys | append .key -}}{{- end -}}{{- end -}}
+  {{- if .factTest -}}{{- $fieldKeys = $fieldKeys | append (slice "baseline" "changed" "baseline-decision" "changed-decision" "invariant") -}}{{- end -}}
   {{- range $kind, $set := dict "beer" $beer "canary" $canary "haywire" $haywire -}}
     {{- $example := index $set $entry.slug -}}
+    {{- range $key, $_ := $example.fields | default dict -}}
+      {{- if not (in $fieldKeys $key) -}}{{- errorf "Adiosbox catalog: %s %s example has unknown field %s" $entry.slug $kind $key -}}{{- end -}}
+    {{- end -}}
     {{- $complete := cond (eq $kind "canary") (and $example $example.title $example.input $example.check $example.why) (and $example $example.title $example.input $example.result) -}}
     {{- if not $complete -}}{{- errorf "Adiosbox catalog: %s needs a complete %s example" $entry.slug $kind -}}{{- end -}}
     {{- if gt (len (findRE `(?s).` ($example.input | default ""))) $maxInput -}}

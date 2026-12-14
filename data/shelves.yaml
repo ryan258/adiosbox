@@ -6,16 +6,16 @@ shelves:
     blurb: Ten small demos of where everyday AI is heading, all runnable today. Each one labels its guesses and leaves the real decisions with a person.
   - key: explain
     title: Figure out what’s going on
-    blurb: Something changed and you’re not sure why. Get rival explanations and a way to tell them apart.
+    blurb: Something changed, or people read it differently, and you’re not sure why. Get rival explanations and a way to tell them apart.
   - key: check
     title: Check before you claim
     blurb: Hold a statement up against its evidence and see what survives.
   - key: plan
     title: Plan it, then poke holes
-    blurb: Plans, trade-offs, and schedules, plus the ways they could go sideways.
+    blurb: Plans, trade-offs, schedules, and metrics, plus the ways they could go sideways.
   - key: handoff
     title: Explain it and hand it off
-    blurb: Turn messy notes into next steps, and test whether someone else could pick up where you left off.
+    blurb: Turn messy notes and old work into next steps, and test whether someone else could pick up where you left off.
   - key: team
     title: Build a little AI team
     blurb: One call proposes the assignment or team. You review the plan before the work starts.

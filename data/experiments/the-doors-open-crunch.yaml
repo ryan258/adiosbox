@@ -9,7 +9,8 @@ sampleMinutes: 60
 maxRequests: 2
 method: Code checks whole-minute durations and the sum against your budget. If a draft goes over or the record is malformed, the graph routes back with the exact issue. The check verifies arithmetic. The task times are the ones you gave, and the agent only decides what goes first, what shrinks, and what waits.
 sampleNotes: >-
-  Two associates share 60 minutes before the store opens. Must finish: unlock
+  Two associates have 60 labor-minutes between them before the store opens.
+  Must finish: unlock
   and walk the entrance and carts (10 minutes), and stage the first 8 pickup
   orders (25 minutes). Should finish: restock the front-end snacks (15 minutes)
   and reset the endcap for the weekend ad (30 minutes). Can wait until after
