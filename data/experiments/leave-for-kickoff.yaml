@@ -1,0 +1,48 @@
+slug: leave-for-kickoff
+order: 454
+shelf: nwa
+title: When do I really have to leave for kickoff?
+description: "Work backward from a Razorbacks kickoff through the drive, the shuttle, and the gate line. A checker re-adds every step before you trust the leave-by time."
+inputLabel: Kickoff time, where you start, and each step to your seat
+placeholder: Give the kickoff time and each step with its minutes, including the drive, parking, the shuttle or walk, the gate line, and when you want to be seated…
+maxRequests: 4
+method: The planner agent counts backward from the time you want to be seated, using only the minutes you give, and adds your buffer. The checker re-adds every step and checks the order. One wrong sum gets one revision. Travel times are yours; the agent doesn’t look up traffic.
+sampleNotes: >-
+  Razorbacks home game, kickoff 2:30 p.m. Starting in Bentonville. The drive
+  to the parking lot takes 45 minutes on a normal day; on game day add 25.
+  From the lot, the shuttle and ride take 20 minutes. The gate line with a
+  clear bag takes 15 minutes. I want to be in my seat 20 minutes before
+  kickoff for the band. Add a 15-minute buffer.
+graph:
+  mode: revise
+  nodes:
+    draft:
+      title: Count back from kickoff
+      prompt: >-
+        The user JSON includes originalInput and may include priorDraft and
+        priorReview. Act as the game-day planner. Work out when the person must
+        be seated, then count backward through each step in the input, in travel
+        order, showing the clock time at each step. Add the stated buffer and
+        give one leave-by time. Use only the minutes in the input; do not look
+        up or guess traffic. If the review requests a change, repair that
+        specific failure and keep what passed. Up to 130 words.
+    review:
+      title: Checker review
+      prompt: >-
+        The user JSON includes originalInput and draft. Act as the checker.
+        Re-add every step’s minutes, including any extra game-day time the input
+        gives, and the buffer. Check that each step appears once, in travel
+        order, and that the leave-by time equals the seated time minus the
+        total. Return JSON only with route proceed if all checks pass, revise if
+        a specific repair is possible, or stop if the kickoff time or a step’s
+        minutes are missing. Put the recomputed total and one repair if needed
+        into reason, at most 90 words.
+sampleTrace:
+  - title: Count back from kickoff
+    text: "Leave by 12:35 p.m.: a 45-minute drive, 20 minutes on the shuttle, 15 in the gate line, and a 15-minute buffer gets you seated by 2:10."
+  - title: Review decision · Revise
+    text: The draft uses 45 minutes for the drive and drops the 25 game-day minutes. The steps total 70 + 20 + 15 + 15 = 120 minutes before 2:10 p.m.
+  - title: Count back from kickoff · Revised
+    text: "Seated by 2:10 p.m. for the band. In the gate line by 1:55. At the lot by 1:35 for the 20-minute shuttle. The 70-minute game-day drive means leaving at 12:25, and the 15-minute buffer makes it 12:10. Leave Bentonville by 12:10 p.m."
+  - title: Review decision · Accept
+    text: 120 minutes before 2:10 p.m. is 12:10 p.m. Every step is counted once, including the 25 game-day minutes.

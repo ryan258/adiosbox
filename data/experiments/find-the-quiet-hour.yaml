@@ -1,0 +1,49 @@
+slug: find-the-quiet-hour
+order: 472
+shelf: tide
+title: When is the quiet hour?
+description: "You counted the crowd a few times. A planner picks the quietest slot that fits your schedule, and a checker makes sure the pick obeys every limit you gave."
+inputLabel: Your counts by day and time, and the limits on your schedule
+placeholder: Give each count with its day and time, how long you need, and when you can and can’t go…
+maxRequests: 4
+method: The planner agent lists every slot you counted, crosses out the ones your schedule rules out, and picks the lowest count left, with a runner-up. The checker tests the pick against each limit and the counts. One broken limit gets one revision. The counts are yours; the agent doesn’t look up crowds.
+sampleNotes: >-
+  Trailhead lot in Bentonville with 40 spaces. Cars I counted over two weeks:
+  Saturday 8 a.m. 22, Saturday 10 a.m. 38, Saturday 4 p.m. 18. Sunday 8 a.m.
+  12, Sunday 10 a.m. 29, Sunday 1 p.m. 35. Tuesday 6 p.m. 9. Wednesday 6 p.m.
+  33, which is group ride night. I want a 2-hour ride. On weekends I have to
+  be home by noon, and home is 20 minutes away. Tuesday evenings I coach
+  soccer. Weekday rides can’t start before 5:30 p.m.
+graph:
+  mode: revise
+  nodes:
+    draft:
+      title: Pick the quiet slot
+      prompt: >-
+        The user JSON includes originalInput and may include priorDraft and
+        priorReview. Act as the planner. List every counted slot. Cross out
+        each slot that breaks a stated limit, counting the full time needed and
+        any travel the input gives. From the slots left, pick the lowest count
+        and name a runner-up. Say which slots were ruled out and why. Use only
+        counted slots; if no counted slot fits, say which count is missing. Do
+        not look up or guess crowds. If the review requests a change, repair
+        that specific failure and keep what passed. Up to 130 words.
+    review:
+      title: Checker review
+      prompt: >-
+        The user JSON includes originalInput and draft. Act as the checker.
+        Test the picked slot against every limit in the input, including the
+        time needed and travel. Confirm it has the lowest count among the slots
+        that pass. Return JSON only with the two keys route and reason. Set
+        route to proceed if all checks pass, revise if a specific repair is possible, or stop if no counted slot
+        fits or the counts are missing. Put the passing slots with their counts
+        and one repair if needed into reason, at most 90 words.
+sampleTrace:
+  - title: Pick the quiet slot
+    text: "Go Tuesday at 6 p.m. The lot had 9 cars, the lowest count, and a 2-hour ride ends by 8. Runner-up: Sunday at 8 a.m., 12 cars."
+  - title: Review decision · Revise
+    text: "Tuesday at 6 p.m. has the lowest count, but the input says Tuesday evenings are soccer. Three slots pass every limit: Saturday 8 a.m. (22), Sunday 8 a.m. (12), and Wednesday 6 p.m. (33)."
+  - title: Pick the quiet slot · Revised
+    text: "Go Sunday at 8 a.m. The lot had 12 of 40 spaces taken. Ride until 10 and you’re home by 10:20, well before noon. Runner-up: Saturday at 8 a.m., 22 cars. Ruled out: Tuesday (soccer), and the 10 a.m. and afternoon weekend slots (not home by noon). Wednesday at 6 p.m. fits but is group ride night, 33 cars."
+  - title: Review decision · Accept
+    text: Sunday at 8 a.m. is the lowest count among the three slots that pass every limit, and a 2-hour ride plus the 20-minute drive ends at 10:20.

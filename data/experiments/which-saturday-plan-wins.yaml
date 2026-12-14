@@ -1,0 +1,78 @@
+slug: which-saturday-plan-wins
+order: 465
+shelf: nwa
+title: Which Saturday plan wins?
+description: "One free Saturday in Northwest Arkansas and three ways to spend it. The model tries all three against your hours, budget, and must-dos, keeps the one that fits, and writes the timed plan."
+inputLabel: Your Saturday, who’s coming, the budget, and the must-dos
+placeholder: Give your hours and budget, who’s coming and what they need, and each idea with its drive time from home, cost, and how long it takes…
+maxRequests: 7
+method: Try three Saturdays built on three different priorities. Keep the one that fits your hours, budget, and must-dos, then compare two ways to spend whatever time or money is left, and write one timed plan.
+sampleNotes: |-
+  Saturday from 9 a.m. to 5 p.m. Two adults and a 7-year-old who needs lunch by noon and is done walking after about 3 miles. Budget $80, gas included. Home is in Springdale, and every outing starts and ends at home.
+  Ideas, with drive time each way: the Fayetteville farmers’ market, 25 minutes, 1 hour, about $25 for breakfast and snacks. A museum in Bentonville, 25 minutes, 2 hours, free, with a $30 café lunch that takes 30 minutes. A 3-mile loop at a state park, 50 minutes, 2 hours, $10 parking and a $10 packed lunch. A splash pad in Rogers, 15 minutes, 1 hour, free. Gas is about $1 for every 10 minutes of driving.
+graph:
+  mode: tree
+  nodes:
+    branchA:
+      title: Protect the youngest person’s day
+      prompt: >-
+        Build a Saturday from the supplied ideas that meets every stated need of
+        the youngest or least able person first, such as meal times and walking
+        limits. Give clock times, drive times, and the total cost with gas. Do
+        not invent ideas, prices, or drive times. Up to 100 words.
+    branchB:
+      title: Fit the most in
+      prompt: >-
+        Build a Saturday from the supplied ideas that fits as many as the hours
+        allow. Give clock times, drive times, and the total cost with gas. Say
+        plainly which stated need, if any, this plan breaks. Do not invent ideas,
+        prices, or drive times. Up to 100 words.
+    branchC:
+      title: Spend the least
+      prompt: >-
+        Build the cheapest full Saturday from the supplied ideas. Give clock
+        times, drive times, and the total cost with gas. Say plainly which stated
+        need, if any, this plan strains. Do not invent ideas, prices, or drive
+        times. Up to 100 words.
+    prune:
+      title: Keep the plan that fits
+      prompt: >-
+        Compare candidates.branchA, branchB, and branchC against originalInput.
+        First reject plans that break a stated need, the hours, or the budget.
+        Then favor the plan with the most slack and the least driving. Return
+        JSON only with route branchA, branchB, branchC, or stop if no plan fits,
+        and a one-sentence reason.
+    childA:
+      title: Spend the slack on one more outing
+      prompt: >-
+        Keep the plan in parent and add one more supplied idea with the time and
+        money left, without breaking any stated need. Give the new times and
+        total cost with gas. Up to 120 words.
+    childB:
+      title: Spend the slack on a slower day
+      prompt: >-
+        Keep the plan in parent and use the time left to slow it down, such as a
+        longer visit or a rest at home, without adding cost. Give the new times
+        and total cost with gas. Up to 120 words.
+    finish:
+      title: Write the Saturday run sheet
+      prompt: >-
+        Choose one finalist and verify its times, drive times, and costs against
+        originalInput. Give a timed run sheet from start to finish, the total
+        cost with gas against the budget, and one thing to cut first if the day
+        runs late. If no plan meets every stated need, show the shortfall. Up to
+        180 words.
+sampleTrace:
+  - title: Three Saturday plans
+    text: The plan that protects the 7-year-old does the museum at 9:25, lunch at the café by 11:30, and the splash pad after a rest at home, for $38. Fitting the most in adds the market first for $68, but lunch slips past noon. Spending the least means the state park loop with a packed lunch for $30, but the 3-mile loop uses up all of the 7-year-old’s walking.
+  - title: Search decision
+    text: Keep the museum and splash pad day. It is the only plan that gets lunch by noon, stays under 3 miles of walking, and uses $38 of the $80.
+  - title: Two descendants
+    text: Spend some of the $42 left on the farmers’ market another weekend, or keep this one slow with a longer splash pad visit at no extra cost.
+  - title: Saturday run sheet
+    text: >-
+      9:00 leave for the museum. 9:25–11:25 museum. 11:30 lunch at the café
+      ($30). 12:25 home to rest. 2:00 leave for the splash pad, 2:15–3:15 play,
+      home by 3:30. Total $38 with $8 of gas, under the $80 budget. If the day
+      runs late, cut the splash pad first. If everyone still has energy, stay
+      at the splash pad until 4:30 and be home well before 5.

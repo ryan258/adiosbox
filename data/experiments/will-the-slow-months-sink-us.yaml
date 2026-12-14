@@ -1,0 +1,55 @@
+slug: will-the-slow-months-sink-us
+order: 473
+shelf: tide
+title: Will the slow months sink us?
+description: "The year makes money, but not every month does. A bookkeeper finds the months that run short and how much the busy season has to set aside. A checker re-adds the running balance."
+inputLabel: What each month clears before fixed bills, and the fixed bills
+placeholder: Give twelve months of what you clear before fixed bills, the fixed bills each month, and what’s in the bank when the year starts…
+maxRequests: 4
+method: The bookkeeper agent subtracts your fixed bills from each month, keeps a running balance, and finds the lowest point and the longest run of short months. The checker re-adds every month. One wrong sum gets one revision. It uses your months as given and forecasts nothing.
+sampleNotes: >-
+  Food truck that parks near the Bentonville square and the trailheads. What
+  each month cleared last year before fixed bills: Jan $2,100, Feb $2,400, Mar
+  $4,000, Apr $5,200, May $6,800, Jun $7,400, Jul $5,000, Aug $4,300, Sep
+  $5,600, Oct $6,900, Nov $3,800, Dec $2,900. Fixed bills are $4,500 every
+  month for the truck payment, insurance, commissary, and permits. I start
+  January with nothing in the bank. Is the business fine?
+graph:
+  mode: revise
+  nodes:
+    draft:
+      title: Run the year
+      prompt: >-
+        The user JSON includes originalInput and may include priorDraft and
+        priorReview. Act as the bookkeeper. Subtract the fixed bills from each
+        month and keep a running balance from the stated starting cash,
+        counting any one-time cost in the month it falls. Give the year’s
+        total, each month that falls short, the lowest balance and its month,
+        and the longest run of short months with its total shortfall. The
+        year repeats, so a run can cross from December into January. Say how
+        much of the busy months’ surplus has to be set aside to cover that run.
+        Use only the figures in the input; forecast nothing. If the review
+        requests a change, repair that specific failure and keep what passed.
+        Up to 150 words.
+    review:
+      title: Checker review
+      prompt: >-
+        The user JSON includes originalInput and draft. Act as the checker.
+        Re-add all twelve months, the fixed bills, and the running balance from
+        the starting cash. Check that the draft reports the lowest balance, the
+        short months, and the shortfall of the longest run, which may cross
+        from December into January, not only the yearly total. Return JSON only
+        with the two keys route and reason. Set route to proceed if all checks
+        pass, revise
+        if a specific repair is possible, or stop if a month or the fixed bills
+        are missing. Put the recomputed total, lowest balance, and one repair
+        if needed into reason, at most 90 words.
+sampleTrace:
+  - title: Run the year
+    text: The truck cleared $56,400 against $54,000 in fixed bills, so the year ends $2,400 ahead. The business is fine.
+  - title: Review decision · Revise
+    text: The yearly total is right, but the draft skips the running balance. January through March each fall short of the $4,500, and the balance reaches −$5,000 by the end of March.
+  - title: Run the year · Revised
+    text: "The year ends $2,400 ahead, but six months fall short of the $4,500: January (−$2,400), February (−$2,100), March (−$500), August (−$200), November (−$700), and December (−$1,600). Starting from nothing, the balance bottoms out at −$5,000 at the end of March and turns positive in June. April through October clear $9,700 above the bills. November through March fall $7,300 short. Setting aside $7,300 of that $9,700 by the end of October carries the truck to April."
+  - title: Review decision · Accept
+    text: "Twelve months re-added: $56,400 − $54,000 = $2,400. The lowest balance is −$5,000 in March, and the November-to-March shortfall is $700 + $1,600 + $2,400 + $2,100 + $500 = $7,300."

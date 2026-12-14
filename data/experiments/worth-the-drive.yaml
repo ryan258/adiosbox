@@ -1,0 +1,60 @@
+slug: worth-the-drive
+order: 457
+shelf: nwa
+title: Is it worth the drive?
+description: "A better price across town. The graph says go, go only if one thing holds, or stay home, with the arithmetic either way."
+inputLabel: The deal, the trip, and what your time is worth
+placeholder: Give the two prices, the round-trip miles and minutes, what a mile costs you, what your time is worth, and any errand you could combine…
+maxRequests: 2
+method: The first call puts the savings against the trip’s cost in miles and time, using only your figures. If the trip clearly pays, it plans the run. If it pays only under one condition, it names that condition and its break-even. If the trip costs more than it saves, the graph stops and shows why.
+sampleNotes: >-
+  A Springdale store has the patio set I want for $380. The same set is $430
+  at the store near me in Bella Vista. The round trip is 52 miles and about 70
+  minutes. Driving costs me about 30 cents a mile, and I value my free time at
+  $20 an hour. I also need to return a package at a shop in Springdale, which
+  would otherwise take its own trip.
+graph:
+  mode: route
+  routes:
+    proceed: Worth the drive
+    alternate: Only if one thing holds
+    stop: Stay home
+  nodes:
+    classify:
+      title: Weigh the savings against the trip
+      prompt: >-
+        You help someone decide whether a trip for a better price pays off.
+        Compute the savings, the trip’s mileage cost from the stated cost per
+        mile, and its time cost from the stated value of time. Use proceed if
+        the savings clearly exceed the trip’s total cost. Use alternate if the
+        net is within a few dollars of zero or the trip pays only when one
+        stated factor holds, such as combining errands or confirming stock. Use
+        stop if the trip costs more than it saves, or if the prices or trip
+        figures are missing. Return JSON only with keys route (proceed,
+        alternate, or stop) and reason (one sentence with the numbers).
+    proceed:
+      title: Plan the run
+      prompt: >-
+        The user JSON contains originalInput and decision. Show the arithmetic:
+        savings, mileage cost, time cost, and net. List the stops in a sensible
+        order and what to bring or check first. Promise no store hours or stock
+        the input doesn’t give. Up to 120 words.
+    alternate:
+      title: Name the condition
+      prompt: >-
+        The user JSON contains originalInput and decision. Show the arithmetic,
+        then name the one condition that makes the trip pay, such as combining
+        it with another errand, confirming the item is in stock, or a lower
+        value of time, and give its break-even number. Up to 140 words.
+sampleTrace:
+  - title: Route selected · Worth the drive
+    text: The $50 savings beats the trip’s $15.60 in miles and $23.33 in time, $38.93 in all, and the trip also covers the package return.
+  - title: Plan the run
+    text: |-
+      **Arithmetic**
+      Save $50. Miles: 52 × $0.30 = $15.60. Time: 70 minutes at $20 an hour = $23.33. You come out about $11 ahead, and you skip a separate trip for the return.
+
+      **The run**
+      1. Call ahead to confirm the $380 set is in stock, and check it fits in your vehicle.
+      2. Return the package at the Springdale shop.
+      3. Buy the patio set.

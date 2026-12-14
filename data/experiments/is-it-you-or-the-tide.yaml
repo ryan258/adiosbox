@@ -1,0 +1,55 @@
+slug: is-it-you-or-the-tide
+order: 470
+shelf: tide
+title: Is it you, or the tide?
+description: "Sales jumped the same week the town filled up. Two readings split the change into what the calendar did and what you did, and name the one comparison that settles it."
+inputLabel: A busy week and an ordinary week, this year and last, and what you changed
+placeholder: Give the same busy week and an ordinary week for this year and last, what was on the town’s calendar, and what you changed in between…
+maxRequests: 3
+method: Two calls read the same numbers in parallel. One argues the town’s calendar did it and one argues your change did it, each saying what its reading predicts. The merge uses the ordinary week as the baseline, splits the change in dollars, and names the one comparison that would settle it. It uses your numbers only and looks up no events.
+sampleNotes: >-
+  Coffee shop two blocks off the Bentonville square. Last year an ordinary June
+  week brought in $6,000, and the week Walmart associates were in town brought
+  in $9,000. In April this year we added a walk-up window. This year the
+  ordinary June week brought in $6,300, and associates week brought in $10,800.
+  The line was out the door during associates week both years. I think the
+  window paid for itself. My partner says the crowd was just bigger this year.
+graph:
+  mode: fork
+  nodes:
+    left:
+      title: The calendar did it
+      prompt: >-
+        Argue that the town’s calendar explains the change. Using only the
+        numbers in the input, compare the busy week with the ordinary week in
+        each year and show how much of the rise a bigger crowd alone would
+        produce. Say what else would be true if this reading is right, such as
+        what neighbors would have seen. Note what the input leaves out. Do not
+        look up or invent events or figures. Up to 110 plain-text words.
+    right:
+      title: Your change did it
+      prompt: >-
+        Argue that the owner’s own change explains the rise. Using only the
+        numbers in the input, show where the change should show up and where
+        it should not, comparing the ordinary week with the busy week. Say what
+        else would be true if this reading is right. Note what the input leaves
+        out. Do not look up or invent events or figures. Up to 110 plain-text
+        words.
+    merge:
+      title: The split, and what settles it
+      prompt: >-
+        The user JSON contains originalInput and two independent readings, left
+        and right. Treat the ordinary week’s percentage change as the baseline.
+        Work out what the busy week would have brought in at that baseline, and
+        split the busy week’s rise into the baseline part and the part that
+        appears only when the town is full, in dollars. Say plainly which part
+        each reading can claim. Name the one comparison the owner could count
+        that would settle it, and what each result would mean. Mark what is
+        unknown. No invented figures. Up to 170 plain-text words.
+sampleTrace:
+  - title: The calendar did it
+    text: Associates week lifted sales 50% over an ordinary week last year ($9,000 against $6,000) and 71% this year ($10,800 against $6,300). A bigger crowd would do that with no change at the shop. If so, nearby shops had a bigger week too. The input doesn’t say how the neighbors did.
+  - title: Your change did it
+    text: The ordinary week rose only $300, or 5%, so the window adds little when there is no line. In associates week the line was out the door both years, and sales rose $1,800, or 20%. A window that clears a line faster would show up exactly there. The input doesn’t give orders per hour.
+  - title: The split, and what settles it
+    text: Of the $1,800 rise in associates week, $450 is the same 5% the ordinary week shows. The other $1,350 appears only when the town is full, and both readings claim it. Count orders in the busiest hour of associates week, this year against last. If the busiest hour served more orders, the window did it. If the busiest hour is flat and the busy hours ran longer, the crowd grew. Whether neighbors also rose 20% is unknown.

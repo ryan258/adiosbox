@@ -1,0 +1,55 @@
+slug: the-rental-thats-too-good
+order: 451
+shelf: nwa
+title: The rental that’s too good
+description: "A listing near campus looks perfect and cheap. The graph decides whether it reads as normal, needs one thing verified first, or matches a classic rental scam."
+inputLabel: The listing and every message from the landlord
+placeholder: Paste the listing, the rent, what similar places cost, and the landlord’s messages, including how they want to be paid…
+maxRequests: 2
+method: The first call reads the listing and messages against common rental-scam signs. A normal-looking listing gets the questions to ask before signing. One open warning sign gets one verification step to do first. Two or more signs together stop the graph with the reason and a warning not to send money. It can’t confirm who owns a property; you check that in county records.
+sampleNotes: >-
+  Marketplace listing: 3-bedroom house near the University of Arkansas, $850 a
+  month, washer and dryer, pets OK. Similar houses nearby list for $1,500 to
+  $1,800. The landlord says he moved to Texas for work and can’t show it, but
+  will mail the keys once I send first month’s rent and a $500 deposit by a
+  payment app or gift cards. He wants an answer tonight because three students
+  are interested.
+graph:
+  mode: route
+  routes:
+    proceed: "Looks normal: questions to ask"
+    alternate: Verify one thing first
+    stop: Don’t send money
+  nodes:
+    classify:
+      title: Read the listing against scam signs
+      prompt: >-
+        You help a renter judge a listing before any money changes hands.
+        Compare the listing and messages with common rental-scam signs: rent far
+        below the local range the input states, a landlord who cannot show the
+        home, payment by gift card, wire, or a payment app before a viewing or
+        a signed lease, and pressure to decide fast. Use proceed if no sign is
+        present. Use alternate if exactly one sign is present or one fact, such
+        as who owns the property, is unverified. Use stop if two or more signs
+        appear together. Return JSON only with keys route (proceed, alternate,
+        or stop) and reason (one specific sentence naming the signs from the
+        input).
+    proceed:
+      title: Questions to ask before signing
+      prompt: >-
+        The user JSON contains originalInput and decision. List the questions to
+        ask and the documents to see before signing or paying, such as an
+        in-person viewing, the written lease, and the owner’s name to check
+        against county property records. Promise nothing about the landlord. Up
+        to 120 words.
+    alternate:
+      title: Verify one thing first
+      prompt: >-
+        The user JSON contains originalInput and decision. Name the one sign or
+        unverified fact. Give the single step that checks it, such as matching
+        the owner’s name in county property records or insisting on an
+        in-person viewing, and the result that means walk away. Draft a short,
+        polite message asking the landlord for it. Up to 140 words.
+sampleTrace:
+  - title: Route selected · Don’t send money
+    text: Four signs appear together. The rent is about half the $1,500–$1,800 range, the landlord can’t show the house, he wants a payment app or gift cards before any viewing or lease, and he wants an answer tonight. Send nothing, and check the owner’s name in county property records.

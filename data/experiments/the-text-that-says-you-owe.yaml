@@ -1,0 +1,51 @@
+slug: the-text-that-says-you-owe
+order: 458
+shelf: nwa
+title: The text that says you owe
+description: "A text says you owe a toll, a shipping fee, or a past-due bill. The graph says it looks routine, needs one check through a channel you trust, or matches a common payment scam."
+inputLabel: The message, who it claims to be from, and what it asks you to do
+placeholder: Paste the text or email, the sender, any link written out as text, and what it wants you to pay or click…
+maxRequests: 2
+method: The first call reads the message against common payment-scam signs. A routine message gets the official way to confirm it without using anything in the message. One open sign gets one check through a number or site you already trust. Two or more signs together stop the graph with a warning not to click or pay. It never opens links.
+sampleNotes: >-
+  Text from an unknown number, claiming to be the state highway department:
+  “Your vehicle has an unpaid toll of $6.99. Pay by tonight to avoid a $50
+  late fee and license suspension: tollpay-notice.info/pay.” I haven’t driven
+  on a toll road in months. The link isn’t a .gov site.
+graph:
+  mode: route
+  routes:
+    proceed: "Looks routine: confirm it officially"
+    alternate: Check one thing first
+    stop: Don’t click or pay
+  nodes:
+    classify:
+      title: Read the message against scam signs
+      prompt: >-
+        You help someone judge a message that asks for payment before they act.
+        Compare it with common payment-scam signs: an unknown sender or a link
+        that is not the organization’s official site, urgency or threats such as
+        a same-day deadline, late fees, arrest, or suspension, a charge the
+        person says they don’t recognize, and payment by gift card, wire,
+        cryptocurrency, or a payment app. Never treat a link as safe because of
+        how it looks. Use proceed if no sign is present. Use alternate if
+        exactly one sign is present. Use stop if two or more appear together.
+        Return JSON only with keys route (proceed, alternate, or stop) and
+        reason (one specific sentence naming the signs from the input).
+    proceed:
+      title: Confirm it officially
+      prompt: >-
+        The user JSON contains originalInput and decision. Say how to confirm
+        the charge without using anything in the message: sign in to the
+        account directly, or call the number on a bill or card the person
+        already has. Promise nothing about the sender. Up to 110 words.
+    alternate:
+      title: Check one thing first
+      prompt: >-
+        The user JSON contains originalInput and decision. Name the one sign.
+        Give the single check to make through a channel the person already
+        trusts, and the result that means ignore the message and report it as
+        junk. Up to 120 words.
+sampleTrace:
+  - title: Route selected · Don’t click or pay
+    text: Three signs appear together. The link isn’t the state’s official site, the text threatens a late fee and license suspension by tonight, and the toll isn’t one you recognize. Don’t click it. Check for real tolls by going to the official site yourself, and report the text as junk.

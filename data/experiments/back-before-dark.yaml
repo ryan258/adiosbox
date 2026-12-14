@@ -1,0 +1,49 @@
+slug: back-before-dark
+order: 461
+shelf: nwa
+title: Will we be back before dark?
+description: "An Ozarks trail, a late start, and a sunset time. A trail planner works out the finish or a turnaround time, and a checker re-adds every mile, climb, and break."
+inputLabel: The trail, your pace, your start time, and sunset
+placeholder: Give the distance, the climbing and which way it goes, your pace, your climbing rule, planned breaks, start time, sunset, and how early you want to be back…
+maxRequests: 4
+method: The trail planner works out the hike time from your pace and climbing rule, adds breaks, and compares the finish with your back-by time. If it won’t fit, it gives a turnaround time and the latest start that would work. The checker re-adds every piece. One error gets one revision. Pace and sunset are yours; it doesn’t check the weather or the trail.
+sampleNotes: >-
+  Out-and-back hike in the Ozarks, 6 miles round trip with 1,200 feet of
+  climbing, all of it on the way back up out of the valley. We walk 2 miles an
+  hour on flat ground and add 30 minutes for every 1,000 feet of climbing.
+  We’ll take a 20-minute lunch at the bottom. We start at 3:15 p.m., sunset is
+  5:45, and we want to be at the car 15 minutes before sunset.
+graph:
+  mode: revise
+  nodes:
+    draft:
+      title: Time the hike
+      prompt: >-
+        The user JSON includes originalInput and may include priorDraft and
+        priorReview. Act as the trail planner. Work out walking time from the
+        distance and pace, add climbing time on the leg where the climb
+        happens, and add breaks. Give the finish time and compare it with the
+        back-by time. If it doesn’t fit, give a turnaround time and distance
+        that does, accounting for which leg has the climb, and the latest start
+        for the full hike. Use only the input’s figures. If the review requests
+        a change, repair that specific failure and keep what passed. Up to 140
+        words.
+    review:
+      title: Checker review
+      prompt: >-
+        The user JSON includes originalInput and draft. Act as the checker.
+        Re-add walking, climbing, and break time, check that the climb is
+        placed on the right leg, and recompute the finish, any turnaround, and
+        the latest start. Return JSON only with route proceed if all checks
+        pass, revise if a specific repair is possible, or stop if the pace,
+        distance, start time, or sunset is missing. Put the recomputed total
+        and one repair if needed into reason, at most 90 words.
+sampleTrace:
+  - title: Time the hike
+    text: The hike takes 3 hours 20 minutes, 180 minutes of walking and a 20-minute lunch, so you’d finish at 6:35 p.m., 65 minutes late. Shorten lunch and walk faster.
+  - title: Review decision · Revise
+    text: The 1,200-foot climb adds 36 minutes, so the total is 236 minutes and the finish is 7:11 p.m. Shortening lunch can’t close a 101-minute gap. Give a turnaround instead.
+  - title: Time the hike · Revised
+    text: Walking takes 180 minutes, the climb 36, and lunch 20, for 236 minutes in all. Starting at 3:15 you’d finish at 7:11 p.m., after dark. You have 135 minutes before 5:30. Each mile costs 30 minutes going down and 42 coming back up, 72 in all. Turn around by 4:10 p.m., about 1.8 miles in, and eat at the car. To do the whole hike, start by 1:34 p.m.
+  - title: Review decision · Accept
+    text: The total is 236 minutes, with the climb on the return. A 4:10 turnaround at 1.8 miles has you back at about 5:25, and 5:30 minus 236 minutes is 1:34.

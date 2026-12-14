@@ -1,0 +1,49 @@
+slug: why-the-bill-doubled
+order: 450
+shelf: nwa
+title: Why did the electric bill double?
+description: "January’s bill lands at twice December’s. One reading blames more energy used, the other blames price or a longer bill, and the merge names the line that settles it."
+inputLabel: Both bills and what changed at home
+placeholder: Give each bill’s total, kWh used, billing days, rate, and fixed charges, then anything that changed in the house…
+maxRequests: 3
+method: Two model calls read the same bills in parallel. One looks for more energy used, the other for a higher price or a longer billing period. The merge splits the increase between them and names the line on the bill, or the check at home, that settles it. Neither reading may invent a rate or a temperature.
+sampleNotes: >-
+  Fayetteville house, all-electric with a heat pump. December bill: $142 for
+  1,180 kWh over 30 days. January bill: $286 for 2,550 kWh over 33 days. Both
+  bills charge 10.5 cents per kWh plus the same $18 customer charge. The ice
+  storm hit in mid-January, we were home for four days, and the heat pump ran
+  on emergency heat for part of it. My neighbor says the utility raised rates.
+graph:
+  mode: fork
+  nodes:
+    left:
+      title: Read it as more energy used
+      prompt: >-
+        Compare the energy used per day on each bill, from the kWh and billing
+        days given. Name what in the input could explain any rise, such as
+        weather, being home, or backup heat, stated as possibilities. Do not
+        invent temperatures, appliance ratings, or rates. Up to 120 plain-text
+        words.
+    right:
+      title: Read it as price or a longer bill
+      prompt: >-
+        Compare the price per kWh, the fixed charges, and the billing days on
+        each bill. Work out how much of the change in the total comes from
+        price, from extra days, and from fixed charges, using only the figures
+        given. Say whether any claim in the input, such as a rate increase, is
+        supported or contradicted by the bills. Up to 120 plain-text words.
+    merge:
+      title: Name the line that settles it
+      prompt: >-
+        The user JSON contains originalInput and two independent readings, left
+        and right. Say how much of the increase each reading accounts for, using
+        the bills’ figures. Name the one line on the next bill, or one cheap
+        check at home, that would confirm the main cause. Mark what is still
+        unknown. No invented figures. Up to 180 plain-text words.
+sampleTrace:
+  - title: Read it as more energy used
+    text: December averaged about 39 kWh a day (1,180 ÷ 30). January averaged about 77 kWh a day (2,550 ÷ 33), nearly double. Four days at home during the ice storm and emergency heat could explain it, but the bill can’t show how long backup heat ran.
+  - title: Read it as price or a longer bill
+    text: Both bills charge 10.5 cents per kWh and the same $18 customer charge, so the price did not change. Three extra billing days add about $24 at January’s daily use. The bills don’t support the neighbor’s rate-increase claim.
+  - title: Name the line that settles it
+    text: Nearly all of the $144 jump is energy used. Daily use doubled at an unchanged price, and the three extra billing days account for about $24 of it. Check the thermostat’s history for emergency-heat hours. If February’s daily use falls back near 39 kWh, the storm explains it. Still unknown is how much came from backup heat and how much from being home.

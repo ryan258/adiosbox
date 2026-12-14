@@ -1,0 +1,49 @@
+slug: settle-the-float-trip
+order: 452
+shelf: nwa
+title: Who owes whom after the float trip?
+description: "Four friends, one Buffalo River weekend, and a pile of receipts. A treasurer agent settles up in the fewest payments, and a checker recomputes every share."
+inputLabel: Who went, who paid for what, and who shares each cost
+placeholder: List each person, every expense with who paid it, and who shares it if not everyone…
+maxRequests: 4
+method: The treasurer agent splits each cost among the people who share it, subtracts what each person paid, and proposes the fewest payments that settle everyone. The checker recomputes every share and confirms the balances sum to zero. A specific error gets one revision. If the second review still fails, the graph stops and both drafts stay visible. It drafts the settle-up; nobody gets charged.
+sampleNotes: >-
+  Buffalo River float trip, four of us: Ana, Ben, Cal, and Dee. Ana paid $160
+  for two canoes. Ben paid $120 for the cabin. Cal paid $72 for groceries, and
+  $36 of that was beer. Dee paid nothing. Everyone shares the canoes, the
+  cabin, and the food. Dee doesn’t drink, so only Ana, Ben, and Cal share the
+  beer.
+graph:
+  mode: revise
+  nodes:
+    draft:
+      title: Settle up
+      prompt: >-
+        The user JSON includes originalInput and may include priorDraft and
+        priorReview. Act as the trip treasurer. Total every expense and work out
+        each person’s fair share, splitting each cost only among the people the
+        input says share it. Subtract what each person paid to get their
+        balance. Propose the fewest payments that settle every balance, each as
+        payer, payee, and amount. If the review requests a change, repair that
+        specific failure and keep what passed. Do not invent expenses. Mark the
+        result as a draft for the group. Up to 140 words.
+    review:
+      title: Checker review
+      prompt: >-
+        The user JSON includes originalInput and draft. Act as the checker.
+        Recompute the total, each person’s share using only the stated sharing
+        rules, and each balance. Check that the shares add up to the total, the
+        balances sum to zero, and the payments clear every balance. Return JSON
+        only with route proceed if all checks pass, revise if a specific repair
+        is possible, or stop if who paid or who shares a cost is missing. Put
+        the recomputed shares and one repair if needed into reason, at most 90
+        words.
+sampleTrace:
+  - title: Settle up
+    text: The trip cost $352, so each person owes $88. Dee pays Ana $72 and Ben $16. Cal pays Ben $16.
+  - title: Review decision · Revise
+    text: Only Ana, Ben, and Cal share the $36 of beer. The other $316 splits four ways at $79 each, plus $12 of beer for each drinker. Shares are $91 each for Ana, Ben, and Cal, and $79 for Dee.
+  - title: Settle up · Revised
+    text: Ana, Ben, and Cal owe $91 each, and Dee owes $79. Ana is owed $69 and Ben $29. Cal owes $19 and Dee owes $79. Dee pays Ana $69 and Ben $10. Cal pays Ben $19. Three payments settle it. Draft for the group.
+  - title: Review decision · Accept
+    text: Shares total $352, matching the receipts. Balances sum to zero, and the three payments clear every balance.

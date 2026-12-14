@@ -1,0 +1,50 @@
+slug: which-roof-quote-is-cheapest
+order: 453
+shelf: nwa
+title: Which roof quote is really cheapest?
+description: "After a hailstorm, three roofers quote three different jobs. An estimator agent puts them on the same scope, and a checker recomputes every add-on before you pick."
+inputLabel: Each quote, line by line, and what it includes
+placeholder: Paste each roofer’s quote with its price, what it includes, and what it charges extra…
+maxRequests: 4
+method: The estimator agent lists what each quote leaves out and adds those items at the prices the quotes themselves give, so the quotes cover the same job. The checker recomputes each adjusted total and flags any add-on with no price in the input. A specific error gets one revision. It compares prices only; licensing, insurance, and the contract are yours to check.
+sampleNotes: >-
+  Hail damage in Rogers, 24 squares of roof. Quote A: $11,900, includes
+  tear-off, new underlayment, and haul-away; drip edge is $400 extra. Quote B:
+  $10,800, includes tear-off and underlayment; haul-away is $450 extra, drip
+  edge is $400 extra, and replacement decking is $75 a sheet if needed. Quote
+  C: $12,400, includes everything above plus 10 sheets of decking. All three
+  use the same shingle line.
+graph:
+  mode: revise
+  nodes:
+    draft:
+      title: Put the quotes on the same job
+      prompt: >-
+        The user JSON includes originalInput and may include priorDraft and
+        priorReview. Act as the estimator. List what each quote includes and
+        leaves out. Add missing items only at prices the input gives, and show
+        each adjusted total with its arithmetic. Where a quote gives no price
+        for an item, mark that total as unknown instead of guessing. Say which
+        quote is cheapest under each scope that matters. If the review requests
+        a change, repair that specific failure and keep what passed. Up to 150
+        words.
+    review:
+      title: Checker review
+      prompt: >-
+        The user JSON includes originalInput and draft. Act as the checker.
+        Recompute every adjusted total from the quotes’ own prices. Check that
+        each comparison covers the same scope, that no add-on uses a price the
+        input does not give, and that the cheapest quote is named correctly for
+        each scope. Return JSON only with route proceed if all checks pass,
+        revise if a specific repair is possible, or stop if a quote’s price or
+        scope is missing. Put the recomputed totals and one repair if needed
+        into reason, at most 90 words.
+sampleTrace:
+  - title: Put the quotes on the same job
+    text: "On Quote C’s scope, B is $10,800 + $450 haul-away + $400 drip edge + $750 for 10 sheets of decking = $12,400. A is $11,900 + $400 drip edge = $12,300, so A is cheapest."
+  - title: Review decision · Revise
+    text: Quote A gives no decking price, so its $12,300 leaves out the 10 sheets that C and the adjusted B include. Compare the quotes without decking, then with it, and mark A’s decking total unknown.
+  - title: Put the quotes on the same job · Revised
+    text: "Without decking: B is $11,650 ($10,800 + $450 + $400) and A is $12,300 ($11,900 + $400). C’s $12,400 includes 10 sheets. With 10 sheets: B is $12,400, the same as C, and A is unknown until it prices decking. Ask A for a per-sheet price, and ask each roofer how many sheets they expect to replace."
+  - title: Review decision · Accept
+    text: The adjusted totals match the quotes’ own prices. B is cheapest if no decking is needed. With 10 sheets, B and C tie at $12,400, and A can’t be compared yet.

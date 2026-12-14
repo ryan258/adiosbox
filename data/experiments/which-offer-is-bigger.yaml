@@ -1,0 +1,51 @@
+slug: which-offer-is-bigger
+order: 463
+shelf: nwa
+title: Which job offer is really bigger?
+description: "Two offers in Northwest Arkansas, two salaries, and everything that comes after them. Each offer gets its own reading, and the merge says which is bigger per year and what would flip it."
+inputLabel: Both offers, with pay, benefits, and the commute
+placeholder: Give each offer’s salary, any guaranteed bonus, retirement match, health premium you’d pay, commute miles and office days, and anything else with a dollar value…
+maxRequests: 3
+method: Two calls read the offers in parallel, each turning one offer into a yearly dollar figure from only the items you list. The merge says which is bigger and by how much, and names the one item that would flip it. Taxes, bonuses with no guaranteed amount, and anything without a number stay out and are listed as unknown.
+sampleNotes: >-
+  Offer A, a supplier team in Bentonville: $78,000 salary, a 4% retirement
+  match, and I’d pay $220 a month for health insurance. In the office 5 days a
+  week, a 40-mile round trip from Fayetteville. Offer B, a Fayetteville
+  company: $72,000 salary, a 6% match, and the company pays all of my health
+  insurance. In the office 2 days a week, a 6-mile round trip. Driving costs
+  me about 30 cents a mile, and I work about 48 weeks a year.
+graph:
+  mode: fork
+  nodes:
+    left:
+      title: The first offer, per year
+      prompt: >-
+        Turn the first offer in the input into a yearly dollar figure. Add the
+        salary, any guaranteed bonus, and the retirement match at the stated
+        rate. Subtract premiums the person pays and commute cost from the
+        stated miles, days, weeks, and cost per mile. Show each line. List
+        anything without a number as unknown. Up to 110 plain-text words.
+    right:
+      title: The second offer, per year
+      prompt: >-
+        Turn the second offer in the input into a yearly dollar figure. Add the
+        salary, any guaranteed bonus, and the retirement match at the stated
+        rate. Subtract premiums the person pays and commute cost from the
+        stated miles, days, weeks, and cost per mile. Show each line. List
+        anything without a number as unknown. Up to 110 plain-text words.
+    merge:
+      title: Which is bigger, and what flips it
+      prompt: >-
+        The user JSON contains originalInput and two independent readings, left
+        and right. Say which offer is bigger per year and by how much. Name the
+        one item that would flip the answer and its break-even value. Note
+        costs the input gives no number for, such as commute time, and leave
+        taxes out unless rates are given. No invented figures. Up to 170
+        plain-text words.
+sampleTrace:
+  - title: The first offer, per year
+    text: The $78,000 salary plus a $3,120 match (4%), minus $2,640 for health insurance and $2,880 for driving (40 miles × $0.30 × 5 days × 48 weeks), comes to about $75,600.
+  - title: The second offer, per year
+    text: The $72,000 salary plus a $4,320 match (6%), with no health premium, minus $172.80 for driving (6 miles × $0.30 × 2 days × 48 weeks), comes to about $76,147.
+  - title: Which is bigger, and what flips it
+    text: Offer B comes out about $547 a year ahead, even with $6,000 less salary. Offer A also takes 3 more days a week of driving time, which the input doesn’t price. A would win if its salary were about $550 higher, or if you wouldn’t contribute enough to get B’s full match. Taxes are left out because the input gives no rates.

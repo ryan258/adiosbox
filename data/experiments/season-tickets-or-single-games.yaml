@@ -1,0 +1,50 @@
+slug: season-tickets-or-single-games
+order: 459
+shelf: nwa
+title: Season tickets or single games?
+description: "How many Razorbacks games do you need to go to before season tickets win? A ticket agent finds the break-even, and a checker recomputes every fee."
+inputLabel: Season price, single-game prices, fees, and the games you’d go to
+placeholder: Give the season price and any required donation, each game’s single price, fees per ticket or order, parking, and the games you expect to attend…
+maxRequests: 4
+method: The ticket agent totals the season cost with every required fee, then adds single games in the order you’d buy them to find where season tickets start to win. The checker recomputes both totals and the break-even. A specific error gets one revision. If the second review still fails, the graph stops and both drafts stay visible. Prices are yours; nothing is looked up.
+sampleNotes: >-
+  Two seats. Season tickets: $320 a seat for 7 home games, plus a required
+  $200 seat donation for the pair, with parking included. Single games: $45 a
+  seat for the 4 smaller games and $95 a seat for the 3 big games, each with a
+  $9 fee per ticket, plus $30 for parking each game. We’d go to all 3 big
+  games for sure and probably 2 small ones.
+graph:
+  mode: revise
+  nodes:
+    draft:
+      title: Find the break-even
+      prompt: >-
+        The user JSON includes originalInput and may include priorDraft and
+        priorReview. Act as the ticket agent. Total the season cost with every
+        required fee or donation. Total single games for the games the person
+        plans to attend, with every per-ticket fee, per-order fee, and parking
+        cost the input gives, and say which option is cheaper and by how much.
+        Then add games in order, most-wanted first, and give the game where
+        season tickets start to win. If the review requests a change, repair
+        that specific failure and keep what passed. Do not invent prices. Up to
+        140 words.
+    review:
+      title: Checker review
+      prompt: >-
+        The user JSON includes originalInput and draft. Act as the checker.
+        Recompute the season total and the single-game total from the input’s
+        prices. Check that every fee and parking cost is counted for the right
+        option, per ticket or per game as stated, and that the break-even game
+        is correct. Return JSON only with route proceed if all checks pass,
+        revise if a specific repair is possible, or stop if a price is missing.
+        Put the recomputed totals and one repair if needed into reason, at most
+        90 words.
+sampleTrace:
+  - title: Find the break-even
+    text: Season tickets are $640 + $200 donation = $840. Singles for 3 big games at 2 × ($95 + $9) = $624, plus 2 small games at 2 × ($45 + $9) = $216, also come to $840. It’s a tie.
+  - title: Review decision · Revise
+    text: Single games also cost $30 for parking each game, which season tickets include. Each big game is $238 and each small game $138 for the pair.
+  - title: Find the break-even · Revised
+    text: Season tickets cost $840 for the pair, with parking. Singles for your plan cost $990, with 3 big games at $238 ($714) and 2 small at $138 ($276). Season tickets save $150. They start winning at the fourth game. The 3 big games alone cost $714, $126 less than the season, and one small game more brings singles to $852.
+  - title: Review decision · Accept
+    text: Both totals match the input’s prices, fees, and parking. Season tickets start to win at the fourth game.

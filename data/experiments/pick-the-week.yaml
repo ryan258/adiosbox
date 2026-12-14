@@ -1,0 +1,91 @@
+slug: pick-the-week
+order: 475
+shelf: tide
+title: Which week should we open?
+description: "Three dates on Bentonville’s calendar: a big week, a quiet week, and the weeks just before a rush. The model tries all three against your capacity and your goal, keeps one, and writes the countdown."
+inputLabel: What you’re launching, your limits, your goal, and what’s on the calendar
+placeholder: Give what you’re opening, how much you can serve in a day, what you want from the launch, and each candidate date with what else is happening in town…
+maxRequests: 7
+method: Try three launch dates built on three different bets, which are to ride the biggest wave, own a quiet week, or open just ahead of a rush. Keep the one that fits your capacity and your goal, then compare two ways to use it, and write one countdown. The calendar is yours; the model looks up no dates.
+sampleNotes: >-
+  Opening a bakery counter in downtown Bentonville with two of us and one
+  oven, about 300 pastries a day at most. The goal is regulars: people who
+  live or work nearby and come back weekly. We need two weeks of practice
+  before any big crowd. Candidate opening Saturdays, from our own calendar:
+  the first Saturday of June, during Walmart associates week with the farmers’
+  market on the square, when we expect lines we can’t serve. The first
+  Saturday after school starts in August, hot and quiet, with neighbors back
+  in their routines and few people walking downtown. The first Saturday of
+  October, two weeks before the gravel race weekend, with the market still
+  running.
+graph:
+  mode: tree
+  nodes:
+    branchA:
+      title: Ride the biggest wave
+      prompt: >-
+        Build the launch on the supplied date with the most people in town.
+        Say what it gains and, plainly, which stated limit or goal it breaks,
+        if any. Use only the dates, events, and limits in the input. Do not
+        look up or invent events. Up to 100 words.
+    branchB:
+      title: Own a quiet week
+      prompt: >-
+        Build the launch on the supplied date with the least going on in town.
+        Say what it gains and, plainly, which stated limit or goal it strains,
+        if any. Use only the dates, events, and limits in the input. Do not
+        look up or invent events. Up to 100 words.
+    branchC:
+      title: Open just ahead of a rush
+      prompt: >-
+        Build the launch on the supplied date that leaves the most useful
+        lead time before a busy stretch. Say what it gains and, plainly, which
+        stated limit or goal it strains, if any. Use only the dates, events,
+        and limits in the input. Do not look up or invent events. Up to 100
+        words.
+    prune:
+      title: Keep the date that fits
+      prompt: >-
+        Compare candidates.branchA, branchB, and branchC against originalInput.
+        First reject dates that break a stated limit, such as capacity, a
+        required lead time, or a permit date. Then favor the date that best
+        serves the stated goal. Return JSON only with route branchA, branchB,
+        branchC, or stop if no date fits, and a one-sentence reason.
+    childA:
+      title: Open quietly, then announce
+      prompt: >-
+        Keep the date in parent. Plan a quiet first week for nearby people and
+        an announcement after it, within the stated capacity. Use only the dates, hours, and limits the input gives, and leave a marked blank such as [date] for any it does not. Up to
+        120 words.
+    childB:
+      title: Announce on day one
+      prompt: >-
+        Keep the date in parent. Plan a public announcement on opening day,
+        with a stated daily cap so demand stays within capacity. Use only the dates, hours, and limits the input gives, and leave a marked blank such as [date] for any it does not. Up to
+        120 words.
+    finish:
+      title: Write the countdown
+      prompt: >-
+        Choose one finalist and verify it against the limits, goal, and
+        calendar in originalInput. Give a short countdown from four weeks out
+        to the first busy stretch, and one thing to cut first if it runs late.
+        If no date meets every stated limit, show the shortfall and the first
+        workable date the input supports. Use only the dates, hours, and limits the input gives, and leave a marked blank such as [date] for any it does not. Up to
+        180 words.
+sampleTrace:
+  - title: Three opening dates
+    text: Riding the wave means opening the first Saturday of June into associates week and the market. It has the most foot traffic, but the lines pass 300 pastries, there are no practice weeks, and most buyers are visitors. Owning a quiet week means the first Saturday after school starts. Neighbors are back in their routines and the oven keeps up, but few people walk downtown in the heat. Opening ahead of a rush means the first Saturday of October. The market still brings locals, and two practice weeks fit before race weekend.
+  - title: Search decision
+    text: Keep the October opening. June breaks the practice rule and the 300-a-day limit. August breaks nothing but brings the fewest people past the door. October reaches locals at the market and leaves exactly two practice weeks before race weekend.
+  - title: Two descendants
+    text: Open quietly to neighbors for the first week and announce at the market in week two, or announce at the market on day one and cap sales at 300 a day.
+  - title: Countdown
+    text: |-
+      **Open the first Saturday of October.**
+      - Four weeks out: bake at full volume, 300 a day, twice.
+      - Two weeks out: hand cards to neighboring shops and offices.
+      - Opening week: open quietly to neighbors, no announcement.
+      - Week two: announce at the Saturday market.
+      - Race weekend: bake the full 300, post a sold-out time, and invite late arrivals back tomorrow.
+
+      Cut first if it runs late: the week-two market announcement. June and August are still open to you if the goal changes.

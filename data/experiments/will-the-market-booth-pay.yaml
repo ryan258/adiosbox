@@ -1,0 +1,60 @@
+slug: will-the-market-booth-pay
+order: 456
+shelf: nwa
+title: Will the market booth pay?
+description: "One Saturday booth at a Northwest Arkansas farmers’ market. The agent finds the break-even, then waits for you to bake for a slow day or a busy one before it drafts the prep list."
+inputLabel: Booth fee, your costs and prices, and what sold before
+placeholder: Give the booth fee, cost and price per item, how many you can make, past sales, and what happens to leftovers…
+maxRequests: 2
+checkpointQuestion: How much do you bring this Saturday?
+method: LangGraph saves a checkpoint after the agent works out the break-even and what each batch size risks in dollars. Your choice sets the batch for the prep list and the profit it shows. It uses your numbers only and doesn’t predict the weather or the crowd.
+sampleNotes: >-
+  Saturday farmers’ market on the Rogers square. The booth fee is $45. I sell
+  sourdough loaves for $10 each, and ingredients and bags cost $3 a loaf. My
+  oven can do up to 60 loaves by Saturday. The last two Saturdays I sold 32
+  and 41. Unsold loaves go to a food pantry the same day.
+graph:
+  mode: checkpoint
+  options:
+    - id: slow
+      label: Bake for a slow Saturday
+      instruction: Bake about as many as the slower recent Saturday sold. Draft the prep list and the profit if every loaf sells, and note the sales lost if the day is busy.
+    - id: busy
+      label: Bake for a busy Saturday
+      instruction: Bake above the busier recent Saturday’s sales. Draft the prep list and the profit if sales match the busy Saturday and if they match the slow one, with the cost of the unsold loaves.
+  nodes:
+    prepare:
+      title: Find the break-even
+      prompt: >-
+        Act as the booth planner. From the input, work out the margin per item
+        after ingredients and packaging, how many items cover the booth fee, and
+        the profit at each past sales figure. Describe what baking for a slow
+        Saturday risks and what baking for a busy Saturday risks, in dollars. Do
+        not predict crowds or weather. Do not choose for the seller. Up to 160
+        words.
+    finish:
+      title: Draft the prep list
+      prompt: >-
+        The user JSON contains originalInput, assessment, and choice. Draft a
+        short prep list for the batch size that follows the seller’s choice,
+        with the total ingredient cost and the profit at each past sales figure,
+        showing the arithmetic. Add one sign line with the price. Mark it as a
+        draft. Do not invent costs or sales. Up to 200 words.
+sampleTrace:
+  - title: Find the break-even
+    text: Each loaf clears $7 ($10 − $3), so 7 loaves cover the $45 fee. Baking 35 for a slow Saturday clears $170 if 32 sell and $200 if all 35 sell, but turns buyers away on a 41-loaf day. Baking 50 for a busy one clears $215 if 41 sell, and $125 if only 32 sell, with 18 loaves ($54 of ingredients) going to the pantry.
+  - title: Paused for your choice
+    text: Bake for a slow Saturday, bake for a busy Saturday, or stop here.
+  - title: Sample path · Bake for a busy Saturday
+    text: |-
+      **Prep list (draft)**
+      50 loaves, $150 in ingredients and bags, baked in batches so all 50 are ready Saturday morning.
+
+      **What it earns**
+      41 sold: $410 − $150 − $45 = $215.
+      32 sold: $320 − $150 − $45 = $125, with 18 loaves going to the pantry.
+
+      **Sign**
+      Sourdough, $10 a loaf.
+
+      Draft for you to check. Nothing here predicts the weather or the crowd.

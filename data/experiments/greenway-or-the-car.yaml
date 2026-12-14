@@ -1,0 +1,48 @@
+slug: greenway-or-the-car
+order: 455
+shelf: nwa
+title: Greenway or the car?
+description: "Is biking the Razorback Greenway to work really slower than driving? Two door-to-desk readings, a verdict on time and money, and the one number that would flip it."
+inputLabel: Your route, both ways of getting there, and what each costs
+placeholder: Give the distance, bike and drive times, parking and changing time, costs you know, and how many days a month you go in…
+maxRequests: 3
+method: Two calls read the same commute in parallel, one door to desk by bike and one by car, each counting every step you list. The merge gives a verdict on time and on money and names the one number that would flip it. Nothing is looked up; it uses your numbers.
+sampleNotes: >-
+  Commute from south Rogers to an office in downtown Bentonville, 7 miles. By
+  bike on the Razorback Greenway: 35 minutes, plus 10 minutes to change at
+  work. By car: 18 minutes on I-49 at rush hour, plus 9 minutes to park in the
+  garage and walk in. Parking costs $60 a month, and gas for the round trip is
+  about $2.40 a day. I go in 4 days a week, about 17 days a month.
+graph:
+  mode: fork
+  nodes:
+    left:
+      title: Door to desk by bike
+      prompt: >-
+        Add up the bike commute door to desk, each way and per day, counting
+        every step the input lists, such as changing or locking up. Give any
+        costs the input states. Note what the input leaves out, such as weather
+        days, without inventing numbers. Up to 110 plain-text words.
+    right:
+      title: Door to desk by car
+      prompt: >-
+        Add up the car commute door to desk, each way and per day, counting
+        every step the input lists, such as parking and walking in. Work out the
+        monthly cost from the stated parking, fuel, and days. Note what the
+        input leaves out without inventing numbers. Up to 110 plain-text words.
+    merge:
+      title: Verdict and the number that flips it
+      prompt: >-
+        The user JSON contains originalInput and two independent readings, left
+        and right. Say which is faster and by how much a day, and which is
+        cheaper and by how much a month. Work out what the slower option’s
+        extra time buys in dollars per hour. Name the one number that would
+        flip the time verdict, with its break-even value. Mark what is unknown.
+        No invented figures. Up to 170 plain-text words.
+sampleTrace:
+  - title: Door to desk by bike
+    text: 35 minutes on the Greenway plus 10 to change is 45 minutes each way, 90 a day. The input lists no daily cost. Rainy days and winter aren’t covered.
+  - title: Door to desk by car
+    text: 18 minutes on I-49 plus 9 to park and walk in is 27 minutes each way, 54 a day. $60 of parking plus $2.40 × 17 days of gas comes to $100.80 a month.
+  - title: Verdict and the number that flips it
+    text: The car is faster by 18 minutes each way, 36 minutes a day. The bike saves $100.80 a month for about 10 extra hours, roughly $9.90 an hour. The time verdict flips if the rush-hour drive grows from 18 to 36 minutes. If you would exercise 45 minutes on those days anyway, the bike wins outright. Weather days are still unknown.

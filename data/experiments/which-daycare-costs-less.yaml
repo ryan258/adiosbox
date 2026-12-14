@@ -1,0 +1,47 @@
+slug: which-daycare-costs-less
+order: 462
+shelf: nwa
+title: Which daycare really costs less?
+description: "Two daycares, two weekly rates, and a pile of fees and closed weeks. A budget agent works out a full year at each, and a checker recomputes every line."
+inputLabel: Each daycare’s rate, fees, closed weeks, and backup care
+placeholder: Give each weekly rate, yearly registration and supply fees, weeks closed and whether you still pay, and what backup care costs those weeks…
+maxRequests: 4
+method: The budget agent works out a full year at each daycare, counting fees, paid and unpaid closed weeks, and the backup care you need whenever one is closed. The checker recomputes every line. A specific error gets one revision. It compares costs only; the quality of care is yours to judge.
+sampleNotes: >-
+  Daycare A in Rogers: $240 a week, $150 registration each year, closed 2
+  weeks a year, and we still pay those weeks. Daycare B in Bentonville: $225 a
+  week, $300 registration each year plus $100 for supplies, closed 4 weeks a
+  year, and we don’t pay those weeks. Backup care costs us $350 a week. We
+  need care all 52 weeks.
+graph:
+  mode: revise
+  nodes:
+    draft:
+      title: Price a full year
+      prompt: >-
+        The user JSON includes originalInput and may include priorDraft and
+        priorReview. Act as the family budget agent. For each option, count the
+        weeks paid, the fees, and the backup care needed in every week the
+        option is closed, and give a yearly total with its arithmetic. Say which
+        costs less and by how much. If the review requests a change, repair that
+        specific failure and keep what passed. Do not invent fees. Up to 140
+        words.
+    review:
+      title: Checker review
+      prompt: >-
+        The user JSON includes originalInput and draft. Act as the checker.
+        Recompute each yearly total from the input: paid weeks, fees, and backup
+        care for every closed week of each option. Check that both options cover
+        the same number of weeks of care. Return JSON only with route proceed if
+        all checks pass, revise if a specific repair is possible, or stop if a
+        rate or the closed weeks are missing. Put the recomputed totals and one
+        repair if needed into reason, at most 90 words.
+sampleTrace:
+  - title: Price a full year
+    text: A costs $12,630 (52 × $240 + $150). B costs $11,200 (48 × $225 + $400), plus 4 weeks of backup care at $350, for $12,600. B is $30 cheaper.
+  - title: Review decision · Revise
+    text: A is closed 2 weeks too, so it also needs 2 weeks of backup care, $700. A is $13,330.
+  - title: Price a full year · Revised
+    text: A costs $13,330, made up of 52 paid weeks × $240 = $12,480, the $150 registration, and 2 weeks of backup care at $350 ($700). B costs $12,600, made up of 48 paid weeks × $225 = $10,800, $400 in fees, and 4 weeks of backup care ($1,400). B costs $730 less a year, even with twice the closed weeks.
+  - title: Review decision · Accept
+    text: Both totals cover 52 weeks of care and match the input’s rates and fees. B costs $730 less a year.

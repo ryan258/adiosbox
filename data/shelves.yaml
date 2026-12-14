@@ -37,6 +37,12 @@ shelves:
   - key: reality
     title: Agent companies, reality check
     blurb: The pitch says agents run the company. Check what they actually did, which jobs return to you, what checking costs, and how much autonomy is safe.
+  - key: nwa
+    title: "Too good not to know: Northwest Arkansas"
+    blurb: Everyday Northwest Arkansas questions with answers that are hard to leave alone. The bill, the rental, the scam text, the float-trip tab, the tickets, the boat, the roof, daycare, the job offer, the HOA letter, kickoff, sunset, the commute, the market booth, the drive, and Saturday. Each one shows its arithmetic from your numbers, and the decision stays yours.
+  - key: tide
+    title: "Bentonville’s ebb and flow"
+    blurb: Bentonville runs on clocks other people set. The Home Office calendar, race and festival weeks, the market and trail seasons, the school year, and a town that keeps adding residents. Six ways to read your own numbers against them. Each one separates what you did from what the calendar did, shows its arithmetic, and leaves the decision with you.
   - key: canaries
     title: Canaries in the coal mine
     blurb: Tripwires for claimed AI progress. Each has a computed answer key and trips only when a model gets it right three times in a row. Rerun them when a new model ships.

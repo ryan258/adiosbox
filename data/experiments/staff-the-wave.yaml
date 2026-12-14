@@ -1,0 +1,70 @@
+slug: staff-the-wave
+order: 471
+shelf: tide
+title: Staff the wave, or ride it out?
+description: "A big week is coming to town. The agent works out how many extra sales pay for the extra shift, then waits for you to staff up or ride it out before it drafts the plan."
+inputLabel: The event, what the extra help costs, and what last time looked like
+placeholder: Give the event and its days, the extra shifts and their cost, what you clear per sale, and last time’s sales and turn-aways next to a normal week…
+maxRequests: 2
+checkpointQuestion: How do you meet the wave?
+method: LangGraph saves a checkpoint after the agent works out the break-even for the extra shift and what each choice risks in dollars. Your choice sets the plan it drafts. It uses last time’s numbers as you give them and doesn’t predict the crowd or the weather.
+sampleNotes: >-
+  Bike shop near a trailhead in Bentonville. The gravel race is Saturday, and
+  riders start arriving Thursday. A normal Thursday to Saturday brings 14
+  walk-in repairs. Last year’s race week brought 31, and we turned away 12
+  more because the two of us were full. An extra mechanic for Friday and
+  Saturday costs $22 an hour for two 8-hour shifts. We clear about $45 on a
+  walk-in repair after parts. If it rains, last year’s crowd won’t show.
+graph:
+  mode: checkpoint
+  options:
+    - id: staff
+      label: Staff up
+      instruction: Add the extra shifts. Draft the shift plan, the profit if turn-aways match last time, at the break-even, and if the week turns out normal, and one sign for when the bench is full.
+    - id: ride
+      label: Ride it out
+      instruction: Keep normal staffing. Draft a plan to serve the most with the hours you have, the sales given up if turn-aways match last time, and one message that points overflow somewhere helpful.
+  nodes:
+    prepare:
+      title: Find the break-even
+      prompt: >-
+        Act as the shift planner. From the input, work out what the extra help
+        costs, how many extra sales cover it at the stated margin, and what the
+        turn-aways from last time were worth. Describe what staffing up risks
+        and what riding it out gives up, in dollars. Riding it out gives up
+        only the customers turned away, never the sales the current staff
+        already handle. If the input names a limit
+        that extra hands cannot fix, such as seats or equipment, say so. Do not
+        predict crowds or weather. Do not choose for the owner. Up to 160
+        words.
+    finish:
+      title: Draft the plan
+      prompt: >-
+        The user JSON contains originalInput, assessment, and choice. Draft a
+        short plan that follows the owner’s choice, with the cost and the
+        profit or the sales given up at each case the input supports, showing
+        the arithmetic. Count only what the choice changes: the extra sales it
+        adds or gives up, against its extra cost. Sales the business would make
+        anyway are not profit from the choice, so extra help in a normal week
+        loses its full cost. Add one short sign or message for customers. Mark it as
+        a draft. Do not invent costs, sales, or other businesses’ names. Up to
+        200 words.
+sampleTrace:
+  - title: Find the break-even
+    text: The extra mechanic costs $352 (2 shifts × 8 hours × $22). At $45 a repair, 8 extra repairs cover it. Last year you turned away 12, worth $540. Staffing up clears $188 if those 12 come back and loses $352 if rain keeps the week normal. Riding it out costs nothing and gives up the $540 again.
+  - title: Paused for your choice
+    text: Staff up, ride it out, or stop here.
+  - title: Sample path · Staff up
+    text: |-
+      **Shift plan (draft)**
+      Extra mechanic Friday and Saturday, 8 hours each, $352.
+
+      **What it earns**
+      12 extra repairs: $540 − $352 = $188.
+      8 extra repairs: $360 − $352 = $8.
+      A normal week: −$352.
+
+      **Sign for the door**
+      Race week: walk-in repairs are first come, first served. When the bench is full, we’ll give you a pickup time.
+
+      Draft for you to check. Nothing here predicts the weather or the crowd.
