@@ -1,5 +1,5 @@
 import { cleanProgress, sameScenario, verdict, reviewRequest } from './play-state.js';
-import { isRunBusy, withCallDeadline } from './run-state.js';
+import { beginSideRun, isRunBusy, settledState, withCallDeadline } from './run-state.js';
 import { runOutputs } from './run-export.js';
 import { sourceText } from './markdown.js';
 import { renderResult } from './layouts.js';
@@ -244,6 +244,8 @@ export function setupPrediction(panel, { model, key, local, modelIdPattern, comp
     if (active || state.referenceOnly || state.blind || state.pending || isRunBusy(panel) || !state.answer) { status.textContent = 'Finish the current run first.'; return; }
     if (!modelIdPattern.test(modelId) || (!local && !apiKey)) { status.textContent = 'Choose a main model and check your connection settings.'; return; }
     const request = new AbortController();
+    // Its own run, so the session total and the run log count this extra call.
+    const run = beginSideRun(panel, request.signal, 'second opinion');
     active = request;
     get('review').disabled = true;
     status.textContent = 'Checking against the case…';
@@ -264,6 +266,9 @@ export function setupPrediction(panel, { model, key, local, modelIdPattern, comp
       if (active === request) status.textContent = 'Review failed. Your response is intact. ' + (error.message || 'Check the connection.');
     } finally {
       if (active === request) { active = undefined; get('review').disabled = false; }
+      if (run.attempts.length) {
+        panel.dispatchEvent(new CustomEvent('side-run-settled', { detail: { run, state: `second opinion · ${settledState(run)}` } }));
+      }
     }
   };
   get('resume').onclick = () => {

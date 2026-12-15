@@ -157,7 +157,8 @@ export function setupModelPicker(picker) {
       dismissed = true;
       close();
       status.textContent = '';
-    } else if (event.key === 'Enter') {
+    } else if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) {
+      // Cmd/Ctrl+Enter is the page's run shortcut, so let it through.
       event.preventDefault();
       if (active >= 0) choose(matches[active]);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

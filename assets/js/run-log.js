@@ -96,6 +96,7 @@ export function setupRunLog(experiments) {
       view.type = 'button';
       view.className = 'text-button';
       view.textContent = 'View';
+      view.setAttribute('aria-expanded', 'false');
       view.append(cell('span', ` outputs of ${row.experiment}, ${row.when ? new Date(row.when).toLocaleString() : 'undated'}`));
       view.lastChild.className = 'visually-hidden';
       view.addEventListener('click', () => show(row, view));
@@ -140,13 +141,19 @@ export function setupRunLog(experiments) {
     }
   }
 
+  // Opening the panel and a new run can both load; only the latest request may draw.
+  let loading = 0;
   async function load() {
+    const request = ++loading;
     status.textContent = 'Reading the run log…';
     try {
-      ({ runs: loaded, truncated = false } = await runLog());
+      const result = await runLog();
+      if (request !== loading) return;
+      ({ runs: loaded, truncated = false } = result);
       rows = logRows(loaded, titles);
       draw();
     } catch (error) {
+      if (request !== loading) return;
       rows = [];
       holder.replaceChildren();
       csv.disabled = true;

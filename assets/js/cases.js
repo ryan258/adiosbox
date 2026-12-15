@@ -323,7 +323,8 @@ export function setupCases(experiments, model, openExperiment) {
     const experiment = byId.get(selected?.experiment);
     get('case-open').disabled = !selected || !experiment;
     get('case-delete').disabled = !selected;
-    get('case-rerun').disabled = !selected || !experiment || !rerunnable(experiment);
+    // During a rerun this button is Stop, which must stay usable whatever is selected.
+    get('case-rerun').disabled = !stopRerun && (!selected || !experiment || !rerunnable(experiment));
     get('case-export').disabled = records.length === 0;
     summary.textContent = selected
       ? [experiment?.querySelector('h2').textContent || 'Experiment unavailable in this build', experiment?.dataset.lab !== 'cold' && selected.expected]
@@ -520,13 +521,17 @@ export function setupCases(experiments, model, openExperiment) {
     } finally {
       stopRerun = null;
       rerun.textContent = 'Rerun this experiment’s cases';
+      // The rerun cleared role models and changed the model, so Save must not default to updating the last case.
+      openedCases.delete(experiment);
+      describeSelection();
     }
     if (!results.length) return;
     const date = new Date();
     download(rerunReport({ title, slug: experiment.id, model: modelId, date: date.toISOString(), total: cases.length, results }),
       `adiosbox-rerun-${experiment.id}-${date.toISOString().slice(0, 10)}.md`, 'text/markdown');
     const ran = results.filter(result => result.state !== 'not run').length;
-    show(libraryStatus, `${ran} of ${cases.length} cases ran${ran < results.length ? `, ${results.length - ran} could not start (reasons in the report)` : ''}. The report downloaded${ran ? ', and each run is in the run log' : ''}.`, ran < results.length);
+    const failed = results.filter(result => /failed|canceled/.test(result.state)).length;
+    show(libraryStatus, `${ran} of ${cases.length} cases ran${failed ? ` (${failed} failed or canceled)` : ''}${ran < results.length ? `, ${results.length - ran} could not start (reasons in the report)` : ''}. The report downloaded${ran ? ', and each run is in the run log' : ''}.`, ran < results.length || failed > 0);
   });
 
   // Mirrors repeatPlan in comparison-lab.js: prompt labs multiply by runs per model and extra models.
@@ -630,7 +635,8 @@ export function setupCases(experiments, model, openExperiment) {
     try {
       if (keepDraft.checked) write(draftSetting, 'yes');
       else {
-        localStorage.removeItem(draftSetting);
+        // An explicit "no", so a draft on disk (from another browser) does not switch recovery back on here.
+        localStorage.setItem(draftSetting, 'no');
         erase(draftKey);
       }
       refreshDraft();
@@ -768,7 +774,7 @@ export function setupCases(experiments, model, openExperiment) {
     }
     const { restored, skipped } = restoreCases(disk?.cases, localStorage, disk?.deleted);
     let draftNote = '';
-    if (disk?.draft && localStorage.getItem(draftKey) === null) {
+    if (disk?.draft && localStorage.getItem(draftKey) === null && localStorage.getItem(draftSetting) !== 'no') {
       // A draft that no longer validates must not switch off disk saves for the cases.
       try {
         localStorage.setItem(draftKey, JSON.stringify(cleanCase(disk.draft)));

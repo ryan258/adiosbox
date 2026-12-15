@@ -52,6 +52,14 @@ export function beginRun(experiment, signal, output, previous) {
   return run;
 }
 
+// A call outside the workbench's own run (the prediction's second opinion) gets a run of its own, so cost and the
+// run log count it, without it becoming the workbench's latest run or the prediction's answer.
+export function beginSideRun(experiment, signal, kind) {
+  const run = { id: crypto.randomUUID(), startedAt: new Date().toISOString(), experiment: experiment.id, kind, attempts: [] };
+  runsBySignal.set(signal, run);
+  return run;
+}
+
 export function linkRunOutput(output, run) {
   if (run) runsByOutput.set(output, run);
   else runsByOutput.delete(output);
@@ -76,6 +84,7 @@ export function recordAttempt(signal, { step, modelId, request, visibility }) {
   run?.attempts.push(attempt);
   return {
     runId: run?.id,
+    side: Boolean(run?.kind),
     attemptNumber: attempt.number,
     update({ response, ...fields }) {
       Object.assign(attempt, { finishedAt: new Date().toISOString() }, fields);
@@ -117,6 +126,13 @@ export function describeRunSummary(summary) {
   ].join(' · ');
 }
 
+// How a run ended, judged by its last finished call, so the run log can tell failures and cancels from replies.
+export function settledState(run) {
+  const last = run.attempts.findLast(attempt => attempt.outcome || attempt.state === 'aborted');
+  if (last?.outcome === 'aborted' || last?.state === 'aborted') return 'canceled';
+  return last?.outcome === 'failed' ? 'failed' : 'finished';
+}
+
 export function setRunActivity(experiment, state) {
   const settling = busy.includes(activity.get(experiment)) && !busy.includes(state);
   if (state) activity.set(experiment, state);
@@ -136,6 +152,6 @@ export function setRunActivity(experiment, state) {
   // A run can stop before any call (canceled while loading, refused locally); listeners waiting on it still need to know.
   if (settling) experiment.dispatchEvent(new Event('run-idle'));
   if (settling && run?.attempts.length) {
-    experiment.dispatchEvent(new CustomEvent('run-settled', { detail: { run, state: state ?? 'finished' } }));
+    experiment.dispatchEvent(new CustomEvent('run-settled', { detail: { run, state: state ?? settledState(run) } }));
   }
 }

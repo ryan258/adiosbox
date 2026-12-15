@@ -10,7 +10,7 @@ import { setupLab } from './comparison-lab.js';
 import { setupRunLog } from './run-log.js';
 import { redactTraceText, setupCallTrace, traceBody } from './call-trace.js';
 import { sourceText } from './markdown.js';
-import { formatWrittenResults, renderResult } from './layouts.js';
+import { formatWrittenResults, markDifferences, renderResult } from './layouts.js';
 import {
   beginRun, describeRunSummary, keyClearedReason, linkRunOutput, publicRunRecord, receipts, recordAttempt, setRunActivity,
   summarizeRun, timeoutReason, withCallDeadline,
@@ -155,7 +155,7 @@ async function completeOnce({
       reportedProvider: result.reportedProvider || null,
       usage: result.usage ?? null,
     });
-    if (finishAttempt.runId && !visibility) document.getElementById(experiment)?.dispatchEvent(new CustomEvent('play-reply', {
+    if (finishAttempt.runId && !visibility && !finishAttempt.side) document.getElementById(experiment)?.dispatchEvent(new CustomEvent('play-reply', {
       detail: { id: finishAttempt.runId, text: [step, result.reportedModel || modelId, result.content].join('\n') },
     }));
     return { ...result, receipt: {
@@ -240,6 +240,15 @@ function setupExperiment(experiment) {
   });
   form.addEventListener('input', event => {
     if (event.target === notes || event.target === variants[0]?.instructions || [...factFields.values()].includes(event.target)) clearPickup();
+    // In A vs. B, a prompt edit leaves that arm's result answering a prompt that no longer exists.
+    const edited = comparisonStatus && !chain && !factTest && variants.find(variant => variant.instructions === event.target && variant.snapshot);
+    if (edited) {
+      edited.snapshot = undefined;
+      edited.result.dataset.resultState = 'previous';
+      edited.meta.textContent = 'Previous result · run this prompt to update it.';
+      markDifferences(variants.map(variant => variant.result));
+      reportComparison();
+    }
   });
   experiment.addEventListener('setup-changed', () => {
     clearPickup();
@@ -271,7 +280,9 @@ function setupExperiment(experiment) {
   }
 
   experiment.addEventListener('case-restored', event => {
-    savedCase = event.detail;
+    // A draft (a twist, Back, or a recovered setup) is not a saved case; keep comparing against the opened one.
+    // The comparison itself still requires the same scenario (sameFactScenario).
+    if (!event.detail?.draft) savedCase = event.detail;
     clearPickup();
     for (const variant of variants) {
       variant.snapshot = undefined;
@@ -567,6 +578,8 @@ function setupGraph(experiment) {
   }
   choices.addEventListener('input', checkpoint);
   experiment.addEventListener('resume-approval', event => {
+    // A failed resume leaves its pick-up behind; resuming at approval again replaces it, as a case restore does.
+    if (active?.failed) finishRun();
     if (active || !local || event.detail.input !== notes.value.trim()) return;
     // Replaying the approval under different models would mix them silently in one run record.
     const picks = currentRoleModels();
@@ -936,13 +949,15 @@ for (const experiment of experiments) {
     }
   });
   experiment.addEventListener('run-settled', ({ detail }) => showAndLog(detail));
+  experiment.addEventListener('side-run-settled', ({ detail }) => showAndLog(detail));
   async function showAndLog({ run, state }) {
-    settled = { run, state };
+    if (!run.kind) settled = { run, state };
     const summary = summarizeRun(run);
     sessionRuns.set(run.id, summary);
     const session = [...sessionRuns.values()].reduce((total, item) => total + item.cost, 0);
     const line = experiment.querySelector('[data-part="run-cost"]');
-    const text = `This run: ${describeRunSummary(summary)}.${sessionRuns.size > 1 ? ` This session: $${session.toFixed(4)} reported across ${sessionRuns.size} runs.` : ''}`;
+    const label = run.kind ? run.kind[0].toUpperCase() + run.kind.slice(1) : 'This run';
+    const text = `${label}: ${describeRunSummary(summary)}.${sessionRuns.size > 1 ? ` This session: $${session.toFixed(4)} reported across ${sessionRuns.size} runs.` : ''}`;
     if (line) {
       line.textContent = text;
       line.hidden = false;
@@ -1081,7 +1096,8 @@ for (const record of document.querySelectorAll('[data-handoff-record]')) {
     if (!on) return;
     for (let node = record; node.parentElement; node = node.parentElement) {
       for (const sibling of node.parentElement.children) {
-        if (sibling !== node && !sibling.inert) behind.push(sibling);
+        // Dialogs stay live: the step menu's hand-off opens one, and inert would leave it unusable.
+        if (sibling !== node && !sibling.inert && sibling.localName !== 'dialog') behind.push(sibling);
       }
     }
     for (const node of behind) node.inert = true;
@@ -1091,7 +1107,9 @@ for (const record of document.querySelectorAll('[data-handoff-record]')) {
   button.hidden = false;
   button.addEventListener('click', () => set(!record.classList.contains('is-fullscreen')));
   record.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && record.classList.contains('is-fullscreen') && !event.defaultPrevented) { set(false); button.focus(); }
+    // Esc inside an open More menu closes only that menu (handled on the document).
+    if (event.key === 'Escape' && record.classList.contains('is-fullscreen') && !event.defaultPrevented &&
+        !event.target.closest('details.more[open]')) { set(false); button.focus(); }
   });
 }
 

@@ -22,8 +22,10 @@ function readOutput(output) {
 
 // The outputs a run produced, as plain text, for the local run log.
 export function runOutputs(experiment, run) {
-  return [...experiment.querySelectorAll(outputSelector)]
+  return [...new Set([...experiment.querySelectorAll(outputSelector)]
     .filter(output => runForOutput(output) === run || runForOutput(output.querySelector('[data-handoff-text]')) === run)
+    // A graph or lab run links its whole record; the steps inside it are the outputs.
+    .flatMap(output => output.hasAttribute('data-handoff-record') ? [...output.querySelectorAll(outputSelector)] : [output]))]
     .map(output => {
       const { title, note, text, state } = readOutput(output);
       return { title, note, text, state };

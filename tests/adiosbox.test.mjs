@@ -17,11 +17,11 @@ import {
 import {
   canaryHistory, checkSchedule, gradeCanary, passRange, readVote, runPromptExperiment, summarizeRepeats, validatePromptCase,
 } from '../assets/js/prompt-experiments.js';
-import { readExport } from '../assets/js/run-export.js';
+import { readExport, runOutputs } from '../assets/js/run-export.js';
 import { checksCsv, logCsv, logRows } from '../assets/js/run-log.js';
 import {
-  beginRun, describeRunSummary, keyClearedReason, linkRunOutput, publicRunRecord, receipts, recordAttempt, summarizeRun,
-  timeoutReason,
+  beginRun, describeRunSummary, keyClearedReason, linkRunOutput, publicRunRecord, receipts, recordAttempt, settledState,
+  summarizeRun, timeoutReason,
 } from '../assets/js/run-state.js';
 import { createExperimentGraph, requestLimits } from '../assets/graph-runtime.js';
 
@@ -92,6 +92,37 @@ test('individual exports carry only their receipt and a latest-run export exclud
   const latest = readExport(experiment, controls);
   assert.deepEqual(latest.entries, []);
   assert.deepEqual(latest.runs, [current]);
+});
+
+test('the run log keeps every step of a graph or lab record, not just the first', () => {
+  const run = { id: 'graph-run', attempts: [] };
+  const step = (title, text) => {
+    const result = { dataset: { source: text, resultState: 'live' } };
+    return {
+      hasAttribute: () => false,
+      querySelector: selector => selector === '[data-handoff-text]' ? result
+        : selector === '[data-handoff-title]' ? { textContent: title } : null,
+    };
+  };
+  const steps = [step('Classify', 'route: proceed'), step('Proceed', 'final answer')];
+  const record = {
+    hasAttribute: name => name === 'data-handoff-record',
+    querySelector: selector => steps[0].querySelector(selector),
+    querySelectorAll: () => steps,
+  };
+  linkRunOutput(record, run);
+  const experiment = { querySelectorAll: () => [record, ...steps] };
+  assert.deepEqual(runOutputs(experiment, run).map(output => [output.title, output.text]),
+    [['Classify', 'route: proceed'], ['Proceed', 'final answer']]);
+});
+
+test('a settled run reports how its calls ended', () => {
+  const attempts = outcomes => ({ attempts: outcomes.map(outcome => ({ outcome, finishedAt: 'now' })) });
+  assert.equal(settledState(attempts(['completed'])), 'finished');
+  assert.equal(settledState(attempts(['failed', 'truncated'])), 'finished');
+  assert.equal(settledState(attempts(['completed', 'failed'])), 'failed');
+  assert.equal(settledState(attempts(['completed', 'aborted'])), 'canceled');
+  assert.equal(settledState({ attempts: [{ state: 'aborted' }] }), 'canceled');
 });
 
 test('ballot votes tolerate light formatting only', () => {
@@ -412,8 +443,15 @@ test('a prompt comparison reports zero replies when every call fails', async () 
   });
   assert.deepEqual([replies.received, replies.scorable], [0, 0]);
   assert.deepEqual(replies.checks, [
-    { label: 'First attempt correct', pass: null }, { label: 'Majority correct', pass: false },
-  ], 'a failed call is unscored, not silently a pass');
+    { label: 'First attempt correct', pass: null }, { label: 'Majority correct', pass: null },
+  ], 'a failed call is unscored, neither a pass nor a miss');
+  const votes = ['A', 'B', 'C'];
+  const split = await runPromptExperiment({ technique: 'ballot', prompt: 'p' }, {
+    input: 'q', values: { expected: 'A' }, signal: new AbortController().signal,
+    record() {}, progress() {}, usageText: () => '',
+    request: async () => ({ content: votes.shift() }),
+  });
+  assert.equal(split.checks.find(({ label }) => label === 'Majority correct').pass, false, 'three valid votes with no majority is a miss');
 });
 
 test('truncated prompt comparison replies are counted but excluded from scoring', async () => {

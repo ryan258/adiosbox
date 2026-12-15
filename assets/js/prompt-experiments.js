@@ -274,7 +274,8 @@ export async function runPromptExperiment(spec, { input, values, request, record
     const winner = votes.find(vote => vote && votes.filter(candidate => candidate === vote).length >= 2);
     const unanimous = winner && votes.every(vote => vote === winner);
     check('First attempt correct', votes[0] ? votes[0] === values.expected : null);
-    check('Majority correct', winner === values.expected);
+    // Fewer than two valid votes (failed calls or unreadable replies) cannot form a majority: unscored, not wrong.
+    check('Majority correct', votes.filter(Boolean).length >= 2 ? winner === values.expected : null);
     const voteLabel = winner ? `${winner} (${winner === values.expected ? 'correct' : unanimous ? 'unanimous and wrong' : 'wrong'})` : 'No majority';
     record('Single attempt versus majority', [
       `Answer key: ${values.expected}`,

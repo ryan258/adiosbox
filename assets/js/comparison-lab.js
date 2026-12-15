@@ -147,6 +147,8 @@ export function setupLab(experiment, ui) {
   }
 
   function clearPickup() {
+    // The header's activity list still names this lab as ready to pick up; clear it too.
+    if (retry && !active) setRunActivity(experiment);
     retry = undefined;
     if (pickup) pickup.hidden = true;
   }
@@ -623,6 +625,8 @@ export function setupLab(experiment, ui) {
       if (!local && !apiKey) return validated(document.getElementById('api-key'), 'Enter your OpenRouter key to rerun the merge.');
       const retained = { left: repair.left, right: repair.right, [branch]: value };
       record('Edited finding', value);
+      // Each merge rerun sends a fresh call; replayed replies are only for picking up this rerun.
+      calls.clear();
       await withRun(part('repair-run'), async controller => {
         setStatus(status, 'Rerunning the merge with your correction…');
         await invokeGraph({
