@@ -4,6 +4,10 @@ Ryan's AI playground is a shelf catalog of small experiments. Try a single promp
 
 New to it? Read in this order: [the ELI5 handbook](docs/eli5-handbook.md), [The Missing Manual](docs/the-missing-manual.md) for a walkthrough, [Copy-and-paste examples](docs/copy-paste-examples.md) for ready-to-paste inputs, and [101 ways to use Adiosbox for fun, growth, and profit](docs/101-ways-to-use-this-project-for-fun-growth-and-profit.md) for ideas. See [Agent companies: where they stand](docs/agent-companies-reality.md) for the evidence behind the reality-check shelf and [Canaries in the coal mine](docs/canaries-in-the-coal-mine.md) for how to run and log the scored canaries.
 
+## Predict, run, reveal
+
+Every experiment opens with a prediction. Choose with one click or focus a choice and press its letter; **E** (Custom) focuses a field for typing or dictation, or skip at any time. **Reveal & investigate** works without a key: check the reasoning, try a twist (never calls a model), then return to the first case. The model never receives your prediction, and editing the input keeps any earlier response as reference rather than hiding it. **Challenge this answer** sends the case and current response to the main model for one extra call (may use credits) and stays separate from benchmark scores. See [prediction coverage](docs/prediction-coverage.md) for the catalog map, benchmark generations, and recovery checks.
+
 ## Run locally
 
 Use Python 3, Node.js 22, and Hugo. CI pins Hugo 0.168.0, and newer versions work locally. `npm run check` warns when your local Hugo version differs. Install the pinned browser dependency once from this folder:
@@ -24,23 +28,34 @@ Put your key on the `OPENROUTER_API_KEY=` line in `.env`, then start the playgro
 npm start
 ```
 
-`npm start` runs `python3 scripts/playground.py`.
+`npm start` runs `python3 scripts/playground.py`. `npm run open` does the same and opens the browser once the site is ready. `npm run dev` also rebuilds the site whenever you save an experiment, layout, or script (reload the page to see it); build errors print in the terminal and the last good site stays up.
 
 Open [the local playground](http://127.0.0.1:1313/#experiments), pick a model, and run an example. The launcher redirects `localhost:1313` to `127.0.0.1:1313`. It builds on startup and reads the key once, so restart it after editing either the site or `.env`. Press Ctrl+C to stop. The launcher listens only on loopback and sends the key to OpenRouter from the local Python process. Keep `.env` private. Git ignores it and Hugo publishes only generated site files.
 
 For the public visitor preview, use `hugo server --disableLiveReload` and open [the visitor preview](http://localhost:1313/#experiments). Hugo rebuilds after edits. Refresh the page to see them. Stop the local launcher first so the port is free. Hugo validates the catalog from [data/experiments](data/experiments) at build time. Each experiment's unique `slug` is its share-link anchor. Run `npm run check` for strict local and staging builds in temporary folders, rendered fixture and canary-key checks, and tests. Manual staging runs the same gate against the artifact it uploads. The test suite uses Python 3 for the launcher request contract and rendered HTML checks.
 
+### If it won't start
+
+| Message | Fix |
+| --- | --- |
+| `Install LangGraph once with: npm ci --ignore-scripts` | Run that command in this folder. |
+| `Hugo is not installed` | `brew install hugo` (macOS), then start again. |
+| `Port 1313 is busy` | Another launcher or `hugo server` is running. Find it with `lsof -iTCP:1313 -sTCP:LISTEN`, stop it, and start again. Or run a second launcher on another port: `ADIOSBOX_PORT=1320 npm start` (a new port starts with empty browser storage; saved cases come back from the disk copy). |
+| `Set OPENROUTER_API_KEY in the project's .env file` | Put the key on the `OPENROUTER_API_KEY=` line in `.env`, then restart. |
+| `the Hugo build failed` | Hugo's own error is printed just above. It usually names the experiment file and field that failed validation. |
+| `cases.json is unreadable` (in **Saved cases**) | Copy the newest good file from `backups/` over `cases.json`, then restart. |
+
 ## Keep a case
 
-In the local launcher, **Save case** keeps inputs, model picks, and prompt edits in your browser. Open **Saved cases** to restore or back up a setup. When you edit an open case, you can update it or save a copy. Enable draft recovery there to keep one edited workbench setup between sessions. **Restore latest draft** is available above the catalog once a draft exists. Save that setup as a case and export cases to back it up. The graph checkpoint and approved brief live in the tab. A result download carries its own request receipt. A run-record download carries the run ID, revisions, and recorded attempts, including retries and pick-up.
+In the local launcher, **Save case** keeps inputs, model picks, prompt edits, and prediction progress in your browser. Open **Saved cases** to restore or back up a setup. When you edit an open case, you can update it or save a copy. Enable draft recovery there to keep one edited workbench setup between sessions. **Restore latest draft** is available above the catalog once a draft exists. Save that setup as a case and export cases to back it up. Live graph execution stays in the tab; a saved proposal can reopen at its approval step (checking that role models still match). A result download carries its own request receipt, and run exports open with a **Setup** section (inputs, prompts, answer-key fields, and cost) alongside the run ID, revisions, and recorded attempts, including retries and pick-up.
 
-The launcher mirrors saved cases and the latest draft to `~/Documents/Adiosbox/cases.json` (set `ADIOSBOX_DATA` to use another folder), with a daily copy in `backups/`, and restores anything the browser lost on the next launch. It also appends every finished run to `runs/`: the run record, outputs, and a cost summary. Every workbench shows calls, tokens, reported cost, call time, and a session total after a run, and canary workbenches read the log in **Run history**. The files are private to your user account and never contain the key.
+The launcher mirrors saved cases and the latest draft to `~/Documents/Adiosbox/cases.json` (set `ADIOSBOX_DATA` to use another folder), with a daily copy in `backups/` (the newest 30 are kept), and restores anything the browser lost on the next launch. It also appends every finished run to `runs/`: the run record, outputs, and a cost summary. Every workbench shows calls, tokens, reported cost, call time, and a session total after a run, canary workbenches read the log in **Run history**, the **Run log** under Saved cases lists every run across experiments with cost totals, CSV downloads, and each run's saved outputs, and **Rerun this experiment’s cases** reruns every saved case of one experiment on a new model and downloads a side-by-side report. The folder and files are private to your user account and never contain the key. Two browsers on one launcher (say, Chrome and a private window) can't overwrite each other's saves: a save made from an older read is refused, merged with the disk copy (the newer save of a case wins), and retried. A deletion travels the same way: the disk copy remembers it for 30 days, so another browser drops its copy instead of bringing it back, unless that browser saved the case again after the deletion. Importing an export brings a deleted case back on purpose.
 
 ## Add or edit an experiment
 
-1. Copy a definition with the same workbench type from [data/experiments](data/experiments). Keep existing slugs stable because links and saved cases use them. Give a new entry a unique order and a shelf from [data/shelves.yaml](data/shelves.yaml).
+1. Copy a definition with the same workbench type from [data/experiments](data/experiments). Add its matching entry in [the prediction catalog](data/plays.json). Keep existing slugs stable because links and saved cases use them. Give a new entry a unique order and a shelf from [data/shelves.yaml](data/shelves.yaml).
 2. Write the input, instructions, and worked result together. Add an entry under the same slug in [beer examples](data/beer_examples.yaml), [canary examples](data/canary_examples.yaml), and [brewery mishaps](data/haywire_examples.yaml). Use the same fields as the workbench. Set beer examples, brewery mishaps, and copy-paste examples in Northwest Arkansas, with fictional people and businesses. Give scored shelf cases stable IDs and compute their keys using the [canary guide](docs/canaries-in-the-coal-mine.md).
-3. Use the [catalog validator](layouts/_partials/validate-catalog.html) and [graph contract](layouts/_partials/graph-contract.html) for required fields and budgets. The browser entry point is [app.js](assets/js/app.js), which Hugo bundles into one fingerprinted file. Graph execution is in [graph-runtime.js](assets/graph-runtime.js), and the [comparison lab](assets/js/comparison-lab.js) handles graded comparisons. The [Python launcher](scripts/playground.py) validates local completion requests. Character, token, and graph call limits live in [limits.json](assets/limits.json), which the templates, browser code, and launcher all read.
+3. [The experiment schema](docs/experiment-schema.md) lists every field each workbench type needs. Use the [catalog validator](layouts/_partials/validate-catalog.html) and [graph contract](layouts/_partials/graph-contract.html) for required fields and budgets. The browser entry point is [app.js](assets/js/app.js), which Hugo bundles into one fingerprinted file. Graph execution is in [graph-runtime.js](assets/graph-runtime.js), and the [comparison lab](assets/js/comparison-lab.js) handles graded comparisons. The [Python launcher](scripts/playground.py) validates local completion requests. Character, token, and graph call limits live in [limits.json](assets/limits.json), which the templates, browser code, and launcher all read.
 4. Run `npm run check`. For browser acceptance, load the worked case and both alternatives. Check that labels, fields, call budgets, and output provenance stay with the case through navigation, a stopped run, and export.
 
 ## Comparison lab
@@ -49,7 +64,7 @@ The comparison lab covers fork repair, evidence tracing, blind model ratings, pa
 
 ## Prompting techniques
 
-Five lab workbenches test one prompting technique each: boundary examples, fact placement, dependency-first scheduling, a three-vote ballot, and schema-enforced JSON. Each has several sample cases and shows its full prompt under **Peek at the prompt**. Code grades every reply against an answer key you can edit. A blank model field uses the main model. For a controlled comparison, choose one specific model so every call goes to the same model. Open **Repeat and compare models** to repeat a case up to 10 times across added model IDs (capped at 90 base calls) and see a **Pass rates** table.
+Five lab workbenches test one prompting technique each: boundary examples, fact placement, dependency-first scheduling, a three-vote ballot, and schema-enforced JSON. Each has several sample cases and shows its full prompt under **Peek at the prompt**. Code grades every reply against an answer key you can edit. A blank model field uses the main model. For a controlled comparison, choose one specific model so every call goes to the same model. Open **Repeat and compare models** to repeat a case up to 10 times across added model IDs (capped at 90 base calls) and see a **Pass rates** table with a 95% range per cell (5 of 5 passes still only rules out rates below 57%).
 
 ## Call trace
 

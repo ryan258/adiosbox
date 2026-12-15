@@ -4,7 +4,7 @@ Adiosbox explained like you're five, then a little older. Read this first if the
 
 ## The one-sentence version
 
-Adiosbox is a toy box of small AI experiments. Each toy shows you what it does before you play with it, and you only pay when you press **Run**.
+Adiosbox is a toy box of small AI experiments. Each toy shows you what it does before you play with it, and you only pay when you press a run button.
 
 ## The big idea
 
@@ -34,7 +34,7 @@ Imagine a science fair. Every table has one experiment, a card that explains it,
 ## What you can do
 
 1. **Read.** Open any experiment and read its sample, beer example, canary, and brewery mishap. No key needed.
-2. **Try.** Pick a model, load the sample or type your own input, and press **Run**.
+2. **Try.** Pick a model, load the sample or type your own input, and press its run button (**Run it**, **Run A**, **Run the graph**, and so on).
 3. **Compare.** Some experiments run two versions side by side. Highlights show lines that appear in only one answer.
 4. **Chain.** Some experiments pass one answer into the next step, like a relay race.
 5. **Branch.** Graph experiments split the work into paths, pick the best one, and sometimes stop to ask you before going on.
@@ -66,7 +66,7 @@ If a run keeps failing, try a specific model instead of the free router, or shor
 
 **On the website.** You paste your key into the page. Your browser sends each question straight to OpenRouter. Nothing is saved: reload and the key, results, and notes are gone.
 
-**On your own computer.** Run `npm start`. A small Python helper builds the site, keeps your key in a private `.env` file, and passes questions to OpenRouter for you. This mode adds **Save case**, **Saved cases**, and draft recovery, which keep setups in your browser so you can come back later. It also keeps a private copy of your saved cases and a log of finished runs in your Adiosbox folder so clearing your browser won't lose them. See the [README](../README.md#run-locally) for setup.
+**On your own computer.** Run `npm start`. A small Python helper builds the site, keeps your key in a private `.env` file, and passes questions to OpenRouter for you. This mode adds **Save case**, **Saved cases**, and draft recovery, which keep setups in your browser so you can come back later. It also keeps a private copy of your saved cases and a log of finished runs in your Adiosbox folder so clearing your browser won't lose them. **Run log** shows every run and what it cost, and **Rerun this experiment’s cases** runs all your saved cases again on a new model so you can see what changed. See the [README](../README.md#run-locally) for setup.
 
 ## Staying safe
 
@@ -90,10 +90,10 @@ For the slightly older five-year-old.
 
 1. Copy an experiment YAML of the same kind and give it a new `slug`, `order`, and `shelf`.
 2. Write the input, the prompt, and a sample result together.
-3. Add a beer example, a canary, and a brewery mishap under the same slug.
+3. Add a beer example, a canary, and a brewery mishap under the same slug, and a prediction card in `data/plays.json`.
 4. Run `npm run check` and fix anything it names.
 
-The [Missing Manual](the-missing-manual.md#add-an-experiment) has the full field list.
+The [experiment schema](experiment-schema.md) has the full field list for each kind of workbench.
 
 ## Where to go next
 
