@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { cleanCase, matchingCaseReceipt } from '../assets/js/cases.js';
+import { cleanCase, matchingCaseReceipt, restoreCases } from '../assets/js/cases.js';
 import { redactTraceText, traceBody } from '../assets/js/call-trace.js';
 import { checkRecall, checkStopCases, formatReportedUsage, replayCalls } from '../assets/js/comparison-lab.js';
 import { checkFactPair, compareFactChecks, prepareFactInputs, sameFactScenario } from '../assets/js/fact-test.js';
@@ -191,6 +191,40 @@ test('a run summary totals what OpenRouter reported and says what it did not', (
     'hidden blind calls and unfinished attempts stay out of the totals');
   assert.equal(describeRunSummary(summary), '2 calls · 150 tokens · $0.0020 (1 of 2 reported) · 2.0 s call time');
   assert.equal(describeRunSummary(summarizeRun({ attempts: [] })), 'No calls finished.');
+  run.attempts[2].visibility.revealed = true;
+  assert.equal(summarizeRun(run).calls, 3, 'revealing a blind pair changes the count, so the run is summarized and logged again');
+});
+
+test('a partial restore from disk reports what it skipped so the disk copy is not overwritten', () => {
+  const stored = new Map();
+  const storage = {
+    getItem: key => stored.get(key) ?? null,
+    setItem: (key, value) => {
+      if (stored.size >= 2) throw new DOMException('full', 'QuotaExceededError');
+      stored.set(key, value);
+    },
+  };
+  const disk = ['1', '2', '3'].map(n => ({
+    id: `00000000-0000-4000-8000-00000000000${n}`, experiment: 'rough-notes', savedAt: Number(n),
+    name: `Case ${n}`, expected: '', model: 'openrouter/free', revision: 'r', graphRevision: '', fields: { notes: n },
+  }));
+  assert.deepEqual(restoreCases([...disk, { id: 'not a case' }], storage), { restored: 2, skipped: 2 },
+    'a full browser and an invalid entry both count as skipped');
+  assert.deepEqual(restoreCases(disk.slice(0, 2), storage), { restored: 0, skipped: 0 }, 'browser copies win');
+});
+
+test('the browser refuses every key the launcher would refuse, so one case cannot block disk saves', () => {
+  const source = readFileSync(new URL('scripts/playground.py', root), 'utf8');
+  const server = new RegExp(source.match(/KEY_TEXT = re\.compile\(r"([^"]+)"\)/)[1]);
+  const base = {
+    id: '00000000-0000-4000-8000-000000000001', experiment: 'rough-notes', savedAt: 1,
+    name: 'Case', expected: '', model: 'openrouter/free', revision: 'r', graphRevision: '',
+  };
+  const body = 'Ab3_-'.repeat(4);
+  for (const note of [`sk-or-v1-${body}`, `xsk-or-v1-${body}`, `sk-or-v1-${body}x`, `key=sk-or-v1-${body};`]) {
+    assert.ok(server.test(note), `the launcher refuses ${note}`);
+    assert.throws(() => cleanCase({ ...base, fields: { notes: note } }), /Remove the OpenRouter key/, note);
+  }
 });
 
 test('the launcher keeps a private disk copy of cases and an append-only run log', () => {

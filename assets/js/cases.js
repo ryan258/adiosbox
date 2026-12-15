@@ -11,7 +11,26 @@ const draftId = '00000000-0000-4000-8000-000000000000';
 const format = 'adiosbox-cases';
 const schemaVersion = 1;
 const fieldName = /^(?:notes|instructions(?:-b)?|minutes|(?:role|fact):[A-Za-z][A-Za-z0-9-]*)$/;
-const keyPattern = /\bsk-or-v1-[a-z0-9_-]{16,}\b/i;
+// Must catch everything KEY_TEXT in scripts/playground.py refuses, or one case blocks every disk save.
+const keyPattern = /sk-or-v1-[\w-]{16,}/i;
+
+// Copy disk cases this browser lacks into storage. Browser copies win, since they are the newest edits.
+// skipped counts entries that would not validate or fit, so the caller can refuse to mirror a partial library.
+export function restoreCases(cases, storage) {
+  let restored = 0;
+  let skipped = 0;
+  for (const value of Array.isArray(cases) ? cases : []) {
+    try {
+      const record = cleanCase(value);
+      if (storage.getItem(prefix + record.id) !== null) continue;
+      storage.setItem(prefix + record.id, JSON.stringify(record));
+      restored += 1;
+    } catch {
+      skipped += 1;
+    }
+  }
+  return { restored, skipped };
+}
 
 export function cleanCase(value) {
   if (!value || !/^[a-f0-9-]{36}$/.test(value.id ?? '') ||
@@ -117,22 +136,33 @@ export function setupCases(experiments, model, openExperiment) {
   // Mirroring waits until missing cases are restored from disk, so a cleared browser cannot wipe the disk copy.
   let diskReady = false;
   let mirrorTimer;
+  // One disk save at a time. Each reads the library when it starts, so the last one to land is the newest.
+  let mirrorQueue = Promise.resolve();
   let restoredNote = '';
 
   function mirror() {
     if (!hasDiskStore()) return;
     clearTimeout(mirrorTimer);
     if (!diskReady) return;
-    mirrorTimer = setTimeout(async () => {
-      try {
-        const draft = keepDraft.checked ? readDraft() : null;
-        await saveDiskCases({ format, schemaVersion, cases: readCases(), draft: draft || null });
-        show(diskStatus, `${restoredNote}Disk copy saved at ${new Date().toLocaleTimeString()}.`);
-        restoredNote = '';
-      } catch (error) {
-        show(diskStatus, `Saved in this browser only. ${error.message}`, true);
-      }
-    }, 400);
+    mirrorTimer = setTimeout(() => { mirrorQueue = mirrorQueue.then(saveToDisk); }, 400);
+  }
+
+  async function saveToDisk() {
+    // A draft that fails validation (say, a pasted key) is left out rather than blocking every case.
+    let draft = null;
+    let draftNote = '';
+    try {
+      draft = keepDraft.checked ? readDraft() || null : null;
+    } catch (error) {
+      draftNote = ` The draft was left out: ${error.message}`;
+    }
+    try {
+      await saveDiskCases({ format, schemaVersion, cases: readCases(), draft });
+      show(diskStatus, `${restoredNote}Disk copy saved at ${new Date().toLocaleTimeString()}.${draftNote}`, Boolean(draftNote));
+      restoredNote = '';
+    } catch (error) {
+      show(diskStatus, `Saved in this browser only. ${error.message}`, true);
+    }
   }
 
   function write(key, value) {
@@ -496,26 +526,21 @@ export function setupCases(experiments, model, openExperiment) {
   // Add disk cases this browser lacks. Browser copies win, since they are the newest edits.
   async function restoreFromDisk() {
     if (!hasDiskStore()) return;
-    let restored = 0;
     try {
       const disk = await loadDiskCases();
-      for (const value of Array.isArray(disk?.cases) ? disk.cases : []) {
-        try {
-          const record = cleanCase(value);
-          if (localStorage.getItem(prefix + record.id) !== null) continue;
-          localStorage.setItem(prefix + record.id, JSON.stringify(record));
-          restored += 1;
-        } catch {
-          // Skip an entry that no longer validates; the dated backups still hold it.
-        }
-      }
+      const { restored, skipped } = restoreCases(disk?.cases, localStorage);
       if (disk?.draft && localStorage.getItem(draftKey) === null) {
         localStorage.setItem(draftKey, JSON.stringify(cleanCase(disk.draft)));
         localStorage.setItem(draftSetting, 'yes');
       }
-      diskReady = true;
       refresh();
       refreshDraft();
+      // Mirroring replaces cases.json, so it stays off while this browser lacks any disk case.
+      if (skipped) {
+        show(diskStatus, `${skipped} saved ${skipped === 1 ? 'case' : 'cases'} on disk could not be loaded here, so the disk copy is left untouched and new saves stay in this browser only. Export your cases, then free browser storage or fix ${skipped === 1 ? 'that case' : 'those cases'} in cases.json.`, true);
+        return;
+      }
+      diskReady = true;
       if (restored) restoredNote = `Restored ${restored} saved ${restored === 1 ? 'case' : 'cases'} from the disk copy. `;
       mirror();
     } catch (error) {

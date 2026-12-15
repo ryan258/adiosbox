@@ -9,9 +9,11 @@ async function call(method, path, body) {
     method, headers, body: body === undefined ? undefined : JSON.stringify(body),
     credentials: 'same-origin', cache: 'no-store', redirect: 'error',
   });
-  if (!response.ok) throw new Error(response.status === 507
-    ? 'The launcher could not write its data folder.'
-    : `The launcher answered ${response.status}. Restart it if you just updated Adiosbox.`);
+  if (!response.ok) throw new Error({
+    400: 'The launcher refused it: the data is invalid or looks like it holds an OpenRouter key.',
+    413: 'It is larger than the launcher accepts.',
+    507: 'The launcher could not write its data folder.',
+  }[response.status] ?? `The launcher answered ${response.status}. Restart it if you just updated Adiosbox.`);
   return response.json();
 }
 

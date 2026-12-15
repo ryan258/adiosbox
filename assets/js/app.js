@@ -918,7 +918,16 @@ for (const experiment of experiments) {
 // A picked-up run settles again under the same ID, so the session total keeps one summary per run.
 const sessionRuns = new Map();
 for (const experiment of experiments) {
-  experiment.addEventListener('run-settled', async ({ detail: { run, state } }) => {
+  let settled;
+  // Blind calls are hidden when the run settles, so count and log the run again once the models are revealed.
+  experiment.addEventListener('blind-revealed', () => {
+    if (settled && summarizeRun(settled.run).calls !== sessionRuns.get(settled.run.id)?.calls) {
+      showAndLog(settled);
+    }
+  });
+  experiment.addEventListener('run-settled', ({ detail }) => showAndLog(detail));
+  async function showAndLog({ run, state }) {
+    settled = { run, state };
     const summary = summarizeRun(run);
     sessionRuns.set(run.id, summary);
     const session = [...sessionRuns.values()].reduce((total, item) => total + item.cost, 0);
@@ -942,7 +951,7 @@ for (const experiment of experiments) {
     } catch (error) {
       if (line) line.textContent = `${text} Not saved to the run log: ${error.message}`;
     }
-  });
+  }
 }
 
 const cancelRequests = experiments.map(experiment => {

@@ -37,7 +37,9 @@ MAX_RESPONSE_FORMAT = 4000
 # Saved cases and the run log live outside the repository, so a clean checkout or `git clean` keeps them.
 DATA_DIR = Path(os.environ.get("ADIOSBOX_DATA") or Path.home() / "Documents" / "Adiosbox").expanduser()
 MAX_CASES = 10 * 1024 * 1024
-MAX_RUN = 2 * 1024 * 1024
+# ponytail: sized for the largest run the UI allows (90 calls plus retries, 64 KB requests) and long outputs;
+# the body is read into memory, so stream it to disk if runs ever outgrow this.
+MAX_RUN = 32 * 1024 * 1024
 HISTORY_LIMIT = 500
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*", re.ASCII)
 RUN_ID = re.compile(r"[a-f0-9-]{36}", re.ASCII)
