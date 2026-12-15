@@ -55,6 +55,11 @@ test('prediction recovery preserves a twist, a blind pair and a paused approval 
   assert(!JSON.stringify(saved).includes('discard me'));
   assert.throws(() => cleanProgress({...progress, parent:{...base,inputs:['sk-or-v1-0123456789abcdef']}}),/key/);
   assert.throws(() => cleanProgress({...progress,blind:{...progress.blind,order:[1,1]}}));
+  const roles = [['prepare', 'test/a'], ['finish', 'test/b']];
+  assert.deepEqual(cleanProgress({...progress, checkpoint:{...progress.checkpoint, roles}}).checkpoint.roles, roles,
+    'a paused approval remembers the models it was prepared with');
+  assert.throws(() => cleanProgress({...progress, checkpoint:{...progress.checkpoint, roles:[['prepare']]}}));
+  assert.throws(() => cleanProgress({...progress, checkpoint:{...progress.checkpoint, roles:[['prepare','sk-or-v1-0123456789abcdef']]}}), /key/);
   const request = reviewRequest(saved.fields, saved.progress.answer);
   assert.deepEqual(JSON.parse(request.input),{case:saved.fields,proposedAnswer:base.answer});
   assert(!JSON.stringify(request).includes(base.custom));

@@ -18,6 +18,10 @@ import sys
 from collections import deque
 from decimal import Decimal
 
+# The checks below are asserts; python -O would skip them and report every key as fine.
+if not __debug__:
+    raise SystemExit('canary-keys.py checks with assert; run it without -O.')
+
 
 def bridge(times, forbidden=(), cap=2):
     """Dijkstra over (people on the start side, lantern side). forbidden holds index pairs."""

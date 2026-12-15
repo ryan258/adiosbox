@@ -1,9 +1,11 @@
 // Run with: npm run check   (or: node --test tests/*.test.mjs)
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync as execFileSyncRaw } from 'node:child_process';
+// A stuck Python helper (say, a relay test thread) would block node forever; fail it instead.
+const execFileSync = (command, args, options = {}) => execFileSyncRaw(command, args, { timeout: 60_000, ...options });
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { cleanCase, matchingCaseReceipt, restoreCases } from '../assets/js/cases.js';
+import { cleanCase, matchingCaseReceipt, mergeMarkers, readMarkers, rerunReport, restoreCases } from '../assets/js/cases.js';
 import { redactTraceText, traceBody } from '../assets/js/call-trace.js';
 import { checkRecall, checkStopCases, formatReportedUsage, replayCalls } from '../assets/js/comparison-lab.js';
 import { checkFactPair, compareFactChecks, prepareFactInputs, sameFactScenario } from '../assets/js/fact-test.js';
@@ -13,9 +15,10 @@ import {
   CompletionError, completionBody, freeRetryLimit, readCompletion, withFreeRetries,
 } from '../assets/js/completion-options.js';
 import {
-  canaryHistory, checkSchedule, gradeCanary, readVote, runPromptExperiment, summarizeRepeats, validatePromptCase,
+  canaryHistory, checkSchedule, gradeCanary, passRange, readVote, runPromptExperiment, summarizeRepeats, validatePromptCase,
 } from '../assets/js/prompt-experiments.js';
 import { readExport } from '../assets/js/run-export.js';
+import { checksCsv, logCsv, logRows } from '../assets/js/run-log.js';
 import {
   beginRun, describeRunSummary, keyClearedReason, linkRunOutput, publicRunRecord, receipts, recordAttempt, summarizeRun,
   timeoutReason,
@@ -171,6 +174,9 @@ test('repeat runs grade every pass the same way and add up per model', async () 
   assert.deepEqual(rates['test/b'].Tripped, { pass: 0, runs: 1, unscored: 1 });
   assert.match(markdown, /\| test\/b \| — \| — \| — \| 0\/1 \(1 unscored\) \|/);
   assert.equal(parseMarkdown(markdown)[0].type, 'table', 'the pass-rate table renders as a table');
+  assert.match(markdown, /\| test\/a \| [^\n]*1\/2 \(9–91%\)/, 'repeated cells carry a 95% range');
+  assert.match(markdown, /95% Wilson intervals/, 'the table says what its ranges mean');
+  assert.deepEqual([passRange(5, 5), passRange(0, 5), passRange(10, 10)], ['57–100%', '0–43%', '72–100%']);
   const history = canaryHistory([
     { startedAt: '2026-12-01T00:00:00Z', canary: { caseId: 'c1' }, outcome: { runs, repeats: 2 } },
     { startedAt: '2026-12-02T00:00:00Z', canary: null, outcome: null },
@@ -256,9 +262,16 @@ playground.log_run(data, run('c' * 36, 'finished'), 'sk-fake-test-key', month='2
 with open(data / 'runs' / 'index.jsonl', 'a') as torn: torn.write('{"runId": "half')
 out['history'] = [(item['runId'][0], item['state']) for item in playground.run_history(data, 'canary-say-unknown')]
 out['other'] = playground.run_history(data, 'evidence-audit')
+out['all'] = len(playground.run_history(data))
 out['full_lines'] = len((data / 'runs' / '2026-12.jsonl').read_text().splitlines())
 out['bad_slug'] = refused(lambda: playground.run_history(data, '../cases'))
 out['bad_run'] = refused(lambda: playground.log_run(data, {'record': {}, 'summary': {'runId': 'x', 'experiment': 'a'}}, 'sk-fake-test-key'))
+playground.log_run(data, {**run('d' * 36, 'finished'), 'outputs': [{'title': 'Old', 'text': 'first'}]}, 'sk-fake-test-key', month='2026-11')
+playground.log_run(data, {**run('d' * 36, 'finished'), 'outputs': [{'title': 'New', 'text': 'picked up'}]}, 'sk-fake-test-key', month='2026-12')
+out['outputs'] = playground.run_outputs(data, 'd' * 36)
+out['no_outputs'] = playground.run_outputs(data, 'c' * 36)
+out['missing'] = playground.run_outputs(data, 'e' * 36)
+out['bad_id'] = refused(lambda: playground.run_outputs(data, '../x'))
 print(json.dumps(out))
 `]).toString());
   assert.deepEqual(result.empty, []);
@@ -268,8 +281,127 @@ print(json.dumps(out))
   assert.deepEqual([result.refuses_key, result.refuses_own_key, result.refuses_format], [true, true, true]);
   assert.deepEqual(result.history, [['b', 'finished'], ['c', 'finished']], 'a picked-up run keeps its latest summary; a torn line is skipped');
   assert.deepEqual(result.other, []);
+  assert.equal(result.all, 2, 'with no experiment, the history lists every run once');
   assert.equal(result.full_lines, 3);
+  assert.deepEqual(result.outputs, [{ title: 'New', text: 'picked up' }], 'a run logged again reads its newest outputs');
+  assert.deepEqual([result.no_outputs, result.missing, result.bad_id], [[], null, true]);
   assert.deepEqual([result.bad_slug, result.bad_run], [true, true]);
+});
+
+test('the launcher relays whole, chunked, and error replies, and one overall deadline stops a trickle', () => {
+  const result = JSON.parse(execFileSync('python3', ['-I', '-B', '-c', `
+import http.client, json, sys, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+sys.path.insert(0, ${JSON.stringify(new URL('scripts', root).pathname)})
+import playground
+body = b'{"choices": [{"message": {"content": "ok"}}]}'
+class Fake(BaseHTTPRequestHandler):
+    def log_message(self, *args): pass
+    def do_POST(self):
+        self.rfile.read(int(self.headers['Content-Length']))
+        mode = self.path.rsplit('/', 1)[-1]
+        if mode == 'chunked':
+            self.protocol_version = 'HTTP/1.1'
+        self.send_response(500 if mode == 'error' else 200)
+        if mode == 'chunked':
+            self.send_header('Transfer-Encoding', 'chunked')
+            self.end_headers()
+            for part in (body[:9], body[9:]):
+                self.wfile.write(b'%x\\r\\n%s\\r\\n' % (len(part), part))
+            self.wfile.write(b'0\\r\\n\\r\\n')
+            return
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        for byte in body:
+            self.wfile.write(bytes([byte]))
+            if mode == 'trickle':
+                self.wfile.flush()
+                time.sleep(0.05)
+server = ThreadingHTTPServer(('127.0.0.1', 0), Fake)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+mode = ''
+class Local(http.client.HTTPConnection):
+    def __init__(self, host, timeout=None):
+        super().__init__('127.0.0.1', server.server_address[1], timeout=timeout)
+    def request(self, method, url, **kw):
+        super().request(method, url + '/' + mode, **kw)
+playground.http.client.HTTPSConnection = Local
+out = {}
+for mode, seconds in (('whole', 5), ('chunked', 5), ('error', 5), ('trickle', 0.5)):
+    status, reply = playground.complete('k', {}, seconds=seconds)
+    out[mode] = [status, reply == body]
+print(json.dumps(out))
+`]).toString());
+  assert.deepEqual(result, { whole: [200, true], chunked: [200, true], error: [500, true], trickle: [504, false] });
+});
+
+test('two browsers on one launcher cannot overwrite each other, and a newer disk save wins on restore', () => {
+  const result = JSON.parse(execFileSync('python3', ['-I', '-B', '-c', `
+import json, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, ${JSON.stringify(new URL('scripts', root).pathname)})
+import playground
+data = Path(tempfile.mkdtemp())
+payload = {'format': 'adiosbox-cases', 'schemaVersion': 1, 'cases': [], 'draft': None}
+first = playground.load_cases(data)['revision']
+second_browser = first
+saved = playground.save_cases(data, {**payload, 'cases': [{'id': 'x'}]}, 'k', revision=first)
+out = {'matches': playground.load_cases(data)['revision'] == saved}
+try:
+    playground.save_cases(data, {**payload, 'cases': [{'id': 'y'}]}, 'k', revision=second_browser)
+    out['conflict'] = False
+except playground.Conflict:
+    out['conflict'] = True
+out['kept'] = [case['id'] for case in playground.load_cases(data)['cases']]
+for day in range(40):
+    playground.save_cases(data, payload, 'k', today=f'2026-01-{day:02d}')
+out['backups'] = len(list((data / 'backups').glob('cases-*.json')))
+log = data / 'runs' / 'index.jsonl'
+log.parent.mkdir()
+log.write_text('{"runId": "torn", "experiment": "a"')
+playground.append_private(log, json.dumps({'runId': 'next', 'experiment': 'a'}))
+out['after_torn'] = [item['runId'] for item in playground.run_history(data, 'a')]
+(data / 'cases.json').write_text('{not json')
+try:
+    playground.load_cases(data)
+except OSError as error:
+    out['corrupt'] = 'backups' in str(error)
+print(json.dumps(out))
+`]).toString());
+  assert.equal(result.matches, true, 'a save returns the revision the next read reports');
+  assert.equal(result.conflict, true, 'a save based on an older read is refused');
+  assert.deepEqual(result.kept, ['x'], 'the refused save left the other browser\'s case on disk');
+  assert.equal(result.backups, 30, 'only the newest daily backups are kept');
+  assert.deepEqual(result.after_torn, ['next'], 'a run logged after a torn line stays readable');
+  assert.equal(result.corrupt, true, 'an unreadable cases.json points at the backups');
+
+  const stored = new Map();
+  const storage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value),
+    removeItem: key => stored.delete(key) };
+  const base = {
+    id: '00000000-0000-4000-8000-000000000009', experiment: 'rough-notes', name: 'Case', expected: '',
+    model: 'openrouter/free', revision: 'r', graphRevision: '', fields: { notes: 'old' },
+  };
+  restoreCases([{ ...base, savedAt: 1 }], storage);
+  assert.deepEqual(restoreCases([{ ...base, savedAt: 2, fields: { notes: 'new' } }], storage), { restored: 1, skipped: 0 });
+  assert.equal(JSON.parse(stored.get('adiosbox.case.1.' + base.id)).fields.notes, 'new', 'the newer save replaces an older browser copy');
+  assert.deepEqual(restoreCases([{ ...base, savedAt: 1 }], storage), { restored: 0, skipped: 0 }, 'an older disk copy does not');
+
+  // A deletion in one browser reaches the other through the disk copy, and a later edit outlives it.
+  const now = Date.now();
+  const gone = { ...base, id: '00000000-0000-4000-8000-00000000000a', savedAt: now - 5000 };
+  const kept = { ...base, id: '00000000-0000-4000-8000-00000000000b', savedAt: now - 1000 };
+  restoreCases([gone, kept], storage);
+  const markers = [{ id: gone.id, deletedAt: now - 2000 }, { id: kept.id, deletedAt: now - 2000 }];
+  assert.deepEqual(restoreCases([gone, kept], storage, markers), { restored: 0, skipped: 0 });
+  assert.equal(stored.has('adiosbox.case.1.' + gone.id), false, 'a case deleted elsewhere leaves this browser too');
+  assert.equal(stored.has('adiosbox.case.1.' + kept.id), true, 'a case saved after the deletion stays');
+  const fresh = new Map();
+  const other = { getItem: key => fresh.get(key) ?? null, setItem: (key, value) => fresh.set(key, value), removeItem: key => fresh.delete(key) };
+  assert.deepEqual(restoreCases([gone, kept], other, markers), { restored: 1, skipped: 0 }, 'the disk copy does not resurrect it');
+  assert.deepEqual(readMarkers(other).map(({ id }) => id).sort(), [gone.id, kept.id]);
+  assert.deepEqual(mergeMarkers([{ id: gone.id, deletedAt: 1 }, { id: 'bad', deletedAt: now }, { id: kept.id, deletedAt: now }]),
+    [{ id: kept.id, deletedAt: now }], 'markers older than 30 days and malformed ones drop out');
 });
 
 test('a prompt comparison reports zero replies when every call fails', async () => {
@@ -973,4 +1105,76 @@ spec.loader.exec_module(module)
 print(json.dumps([module.MAX_REQUEST, module.COMPLETION_TOKEN_LIMIT, sorted(module.REASONING_CAPPED)]))
 `], { cwd: new URL('.', root) }));
   assert.deepEqual(launcher, [limits.requestBytes, limits.completionTokens, [...limits.reasoningCappedModels].sort()]);
+});
+
+test('the run log lists runs newest first and exports a spreadsheet-safe CSV', () => {
+  const rows = logRows([
+    { runId: '1', experiment: 'a-tuesday-in-2036', startedAt: '2026-12-01T10:00:00Z', state: 'finished',
+      calls: 1, tokens: 900, tokensReported: 1, cost: 0.0012, costReported: 1, ms: 4200, models: ['test/a'] },
+    { runId: '2', experiment: 'canary-say-unknown', startedAt: '2026-12-02T10:00:00Z', state: 'finished',
+      calls: 3, tokens: 0, tokensReported: 0, cost: 0, costReported: 0, ms: 9000, models: ['=HYPERLINK("x")', 'test/b'],
+      outcome: { runs: [{ verdict: { result: 'pass' } }, { verdict: { result: 'pass' } }, { verdict: { result: 'fail' } }],
+        rates: { 'test/b': { 'Right decision': { pass: 2, runs: 3, unscored: 0 }, 'Names the gap': { pass: 0, runs: 0, unscored: 0 } } } } },
+  ], new Map([['a-tuesday-in-2036', 'A Tuesday in 2036']]));
+  assert.deepEqual(rows.map(row => row.slug), ['canary-say-unknown', 'a-tuesday-in-2036']);
+  assert.equal(rows[0].outcome, 'finished · pass · fail');
+  assert.equal(rows[0].cost, null, 'an unreported cost stays unknown, not $0');
+  assert.equal(rows[1].experiment, 'A Tuesday in 2036');
+  const [header, first, second] = logCsv(rows).trimEnd().split('\r\n');
+  assert.equal(header, 'started,experiment,slug,models,calls,tokens,cost_usd,call_seconds,outcome');
+  assert.match(first, /,"'=HYPERLINK\(""x""\), test\/b",3,,,9\.0,/, 'a formula is neutralized and quoted');
+  assert.match(second, /,1,900,0\.001200,4\.2,finished$/);
+  const checkLines = checksCsv(rows).trimEnd().split('\r\n');
+  assert.equal(checkLines.length, 3, 'one row per model and check; runs without rates add none');
+  assert.equal(checkLines[1], '2026-12-02T10:00:00Z,canary-say-unknown,canary-say-unknown,test/b,Right decision,2,3,0,21–94%');
+  assert.match(checkLines[2], /,Names the gap,0,0,0,$/);
+});
+
+test('the rerun report puts each expected behavior beside its output and fences replies safely', () => {
+  const report = rerunReport({ title: 'Rough notes', slug: 'rough-notes', model: 'test/a', date: '2026-12-15T06:00:00Z', total: 3,
+    results: [
+      { name: 'Short notes', expected: 'Names the owner', state: 'finished', cost: '1 call, $0.0010',
+        outputs: [{ title: 'Result', text: 'Owner: Sam\n```\nnot a fence' }] },
+      { name: 'No key', expected: '', state: 'not run', note: 'Enter your OpenRouter key.' },
+    ] });
+  assert.match(report, /^# Rerun: Rough notes$/m);
+  assert.match(report, /- Cases: 2 of 3 run/);
+  assert.match(report, /\*\*Expected:\*\* Names the owner\n\n\*\*Outcome:\*\* finished · 1 call, \$0\.0010/);
+  assert.match(report, /````text\nOwner: Sam\n```\nnot a fence\n````/, 'a reply with a fence gets a longer one');
+  assert.match(report, /\*\*Expected:\*\* \(none written\)\n\n\*\*Outcome:\*\* not run · Enter your OpenRouter key\./);
+});
+
+test('the experiment schema doc lists every graph mode with the budget the runtime enforces', () => {
+  const doc = readFileSync(new URL('docs/experiment-schema.md', root), 'utf8');
+  const rows = new Map([...doc.matchAll(/^\| `([a-z-]+)` \| (\d+) \|/gm)].map(([, mode, calls]) => [mode, Number(calls)]));
+  const { graphCalls } = JSON.parse(readFileSync(new URL('assets/limits.json', root), 'utf8'));
+  assert.deepEqual(Object.fromEntries(rows), graphCalls);
+});
+
+test('the launcher keeps deletion markers a browser forgot, refuses malformed ones, and drops old ones', () => {
+  const result = JSON.parse(execFileSync('python3', ['-I', '-B', '-c', `
+import json, sys, tempfile, time
+from pathlib import Path
+sys.path.insert(0, ${JSON.stringify(new URL('scripts', root).pathname)})
+import playground
+data = Path(tempfile.mkdtemp())
+now = int(time.time() * 1000)
+base = {'format': 'adiosbox-cases', 'schemaVersion': 1, 'cases': [], 'draft': None}
+a, b = 'a' * 36, 'b' * 36
+playground.save_cases(data, {**base, 'deleted': [{'id': a, 'deletedAt': now}, {'id': b, 'deletedAt': 1}]}, 'sk-fake-test-key')
+out = {'first': playground.load_cases(data)['deleted']}
+playground.save_cases(data, base, 'sk-fake-test-key')
+out['kept'] = [m['id'] for m in playground.load_cases(data)['deleted']]
+try:
+    playground.save_cases(data, {**base, 'deleted': [{'id': '../x', 'deletedAt': now}]}, 'sk-fake-test-key')
+    out['malformed'] = 'accepted'
+except ValueError:
+    out['malformed'] = 'refused'
+print(json.dumps(out))
+`]).toString());
+  assert.equal(result.first.length, 1, 'a marker older than 30 days is not stored');
+  assert.deepEqual(result.kept, ['a'.repeat(36)], 'a save without markers keeps the ones already on disk');
+  assert.equal(result.malformed, 'refused');
+  assert.match(logCsv([{ when: '', experiment: '\tcmd', slug: 'x', models: '', calls: 0, tokens: null, cost: null, seconds: null, outcome: '' }]),
+    /,'\tcmd,/, 'a leading tab is neutralized too');
 });

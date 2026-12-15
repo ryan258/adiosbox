@@ -34,4 +34,4 @@ fi
 build_site local http://127.0.0.1:1313/ "$output/local"
 printf 'Running Node tests\n'
 ADIOSBOX_STAGING_URL="$staging_url" ADIOSBOX_STAGING_HTML="$staging_dir/index.html" \
-  ADIOSBOX_LOCAL_HTML="$output/local/index.html" node --test tests/*.test.mjs
+  ADIOSBOX_LOCAL_HTML="$output/local/index.html" node --test --test-timeout=120000 tests/*.test.mjs
