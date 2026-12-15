@@ -28,7 +28,7 @@ Imagine a science fair. Every table has one experiment, a card that explains it,
 | **Call** | One question sent to a brain and one answer back. Each experiment says how many calls it can use. |
 | **Shelf** | A group of experiments that do similar jobs, like "Check before you claim." |
 | **Beer example** | A silly, friendly practice case for every experiment. Free to read. |
-| **Canary** | A hard case built to trip the AI up. If the AI suddenly passes it, something got smarter. |
+| **Canary** | A hard case aimed at where this experiment tends to break. Usually you check the result yourself. (The **Canaries in the coal mine** shelf is different: code scores those, so a new pass means something got smarter.) |
 | **Brewery mishap** | A funny case where the brewery goes haywire, shaped like the beer example. Free to read. |
 
 ## What you can do
@@ -38,7 +38,7 @@ Imagine a science fair. Every table has one experiment, a card that explains it,
 3. **Compare.** Some experiments run two versions side by side. Highlights show lines that appear in only one answer.
 4. **Chain.** Some experiments pass one answer into the next step, like a relay race.
 5. **Branch.** Graph experiments split the work into paths, pick the best one, and sometimes stop to ask you before going on.
-6. **Grade.** Lab experiments check the answer with code, using an answer key you can read and edit.
+6. **Grade.** Prompt-technique labs and the canaries shelf check the answer with code, using an answer key you can read and edit. Other experiments leave the judging to you.
 7. **Carry it forward.** **Use in another experiment** moves a result into a different experiment's input.
 8. **Take it home.** Download a result as Markdown or HTML. The file includes the request that made it.
 

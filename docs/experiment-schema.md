@@ -10,7 +10,7 @@ The fastest start is to copy an experiment of the same type and change it. Keep 
 | --- | --- | --- |
 | `slug` | yes | Lowercase words joined by `-`, unique. It is the share-link anchor. |
 | `order` | yes | Positive whole number, unique. Sorts experiments inside a shelf. |
-| `shelf` | yes | A `key` from [shelves.yaml](../data/shelves.yaml). A blurb that spells out a count ("Six ways…") must match the shelf, so update it when you add one. |
+| `shelf` | yes | A `key` from [shelves.yaml](../data/shelves.yaml). A blurb that spells out a count ("Six ways…") must match the shelf, so update it when you add one. Every slug listed in `shelves.yaml`'s `startHere` array must also exist in `data/experiments/`. |
 | `title`, `description` | yes | Shown on the catalog card and the workbench header. |
 | `inputLabel`, `placeholder` | yes | Label and placeholder of the main input. |
 | `layout` | no | How the reply is arranged (see [Layouts](#layouts)). Every label it names must appear in the worked result (a test checks this). |

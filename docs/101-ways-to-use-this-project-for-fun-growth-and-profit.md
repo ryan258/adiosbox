@@ -136,7 +136,7 @@ When you choose to run an experiment, its prompt and inputs go to OpenRouter. Us
 96. **Find out whether three votes are worth three calls.** Compare the ballot's accuracy gain with its extra usage and cost before you adopt majority voting. [Three Answers, One Ballot](http://127.0.0.1:1313/#three-answers-one-ballot)
 97. **Give each graph role the model it needs.** Use a cheap model for drafting and a stronger one for review under **Pick a model for each role**. [Shapeshifting orchestrator](http://127.0.0.1:1313/#shapeshifting-orchestrator)
 98. **Check a model's price before you pick it.** The model picker shows per-million-token prices and the listing date for each model. [Choose a model](the-missing-manual.md#start-with-one-run)
-99. **Rerun your saved tests when a new model ships.** Reopen saved cases with the new model ID and note which checks improve or regress. [Saving and restoring a case](the-missing-manual.md#change-one-fact-and-save-the-case)
+99. **Rerun your saved tests when a new model ships.** Pick the new model under **Your setup**, then use **Rerun this experiment’s cases** in **Saved cases** for a side-by-side report of which checks improve or regress. [Saving and restoring a case](the-missing-manual.md#change-one-fact-and-save-the-case)
 100. **See what experimenting costs.** Give Adiosbox its own OpenRouter key with a credit limit, so that key's usage shows the spend. [Run locally with a saved key](the-missing-manual.md#run-locally-with-a-saved-key)
 
 ## Profit

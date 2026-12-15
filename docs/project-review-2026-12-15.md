@@ -1,5 +1,7 @@
 # Adiosbox project review — 2026-12-15
 
+> **Point-in-time snapshot** at `c8c2597` on `main`. The fixes recorded below were committed in `bb08fa0`..`448250e`; see [the evening review and roadmap](project-review-2026-12-15-pro-roadmap.md) for current open items.
+
 Reviewed at `c8c2597` on `main` (clean tree at start). This review follows [the 2026-12-13 review](project-review-2026-12-13.md), whose Burst 1 (corrections) and Burst 2 (durable saves, cost display, repeat matrix, canary history) are done. It covers the work since then, mainly predict-run-reveal and disk mirroring, and lists what is left.
 
 **Gate:** `npm run check` passed 51/51 at the start and 57/57 after tonight's work. All changes are uncommitted in the working tree; nothing was staged, committed, pushed, or deployed.

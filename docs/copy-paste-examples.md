@@ -462,7 +462,7 @@ Give the band director one feasible plan and a clear decision point.
 ### The Museum of the Missing Hour · [open](http://127.0.0.1:1313/#the-museum-of-the-missing-hour)
 
 ```text
-Setting: a small clock museum in Eureka Springs. At closing, 5:00 p.m., every clock reads correctly. At opening the next day, the grandfather clock in Gallery 2 is exactly one hour behind. All the others are correct.
+Setting: a small clock museum in Eureka Springs. At closing, 5:00 p.m., every clock reads correctly. At opening the next day, the grandfather clock in Gallery 2 is exactly one hour ahead. All the others are correct.
 Clues the audience can see: the gallery was locked all night. The night guard's log shows no entries. The grandfather clock's pendulum is swinging normally. A small brass key lies on the floor beneath it. The museum's calendar is turned to the first Sunday in November.
 Rule for the reveal: the explanation must use only visible clues. No secret passages and no supernatural causes, despite what the ghost tour says.
 ```
