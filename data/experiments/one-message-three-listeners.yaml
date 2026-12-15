@@ -26,7 +26,7 @@ sampleResult: |-
   Starting December 1, signing in to the clinic’s website takes one extra step. After your password, you’ll type a six-number code that arrives by text or a code app. Use it within 5 minutes. No cell phone? Call the front desk at the number on your card before December 1 and they’ll set up another way.
 
   **For a teenager**
-  From Dec 1, the portal needs a second code after your password. It comes by text or an authenticator app and dies after 5 minutes. No phone? Call the front desk before Dec 1.
+  From Dec 1, the portal needs a six-digit code after your password. It comes by text or an authenticator app and dies after 5 minutes. No phone? Call the front desk at the number on your card before Dec 1 to set up a backup option.
 
   **For an engineer**
   Effective Dec 1: two-factor authentication on the patient portal. Second factor is a 6-digit code over SMS or TOTP app, valid 5 minutes. Users without a mobile phone must call the front desk (number on card) before Dec 1 to enroll a backup method.

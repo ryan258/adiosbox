@@ -75,7 +75,7 @@ sampleTrace:
   - title: Three boarding policies
     text: Deadline-first puts all eight crew on Dawn. Access-first reserves four of Dawn’s seats for step-free boarding. Capacity-first finds that Harbor forces at least 36 onto Dawn under blue, while white allows at most 30.
   - title: Search decision
-    text: Keep capacity-first. The chair’s fixed list would strand six at Dawn’s gate under white. Six assignments must depend on the flag.
+    text: Keep capacity-first. The chair’s fixed list would strand six at Dawn’s gate under white, so six assignments must depend on the flag.
   - title: Two descendants
     text: A fixed list can promise only 30 places on Dawn and 18 on Harbor. The switch plan gives the other six guests cards with directions for both flags.
   - title: Dispatch card

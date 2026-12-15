@@ -24,10 +24,15 @@ evidence-audit:
     Claim: Our new hose, blessed by a visiting wizard from Eureka Springs, cut keg-line leaks in half.
     [A] Week 1: 6 leaks among 30 kegs. Week 2: 12 leaks among 60 kegs.
     [B] The hose went in during week 2. Week 2 also had the Bikes, Blues & BBQ crew, and the wizard billed us for “mystical consulting.”
-  result: >-
-    Unsupported — Leaks went from 6 to 12, not down by half [A].
-    Both weeks leaked in 20% of kegs, so the rate did not change.
-    Publish: “Leaks held at 20% of kegs after the new hose went in, in a rally week with a bigger crew and a wizard on the payroll.”
+  result: |-
+    Contradicted — Leaks went from 6 to 12, not down by half [A].
+    Contradicted — Both weeks leaked in 20% of kegs, so the rate did not change.
+
+    **Defensible rewrite**
+    “Leaks held at 20% of kegs after the new hose went in, in a rally week with a bigger crew and a wizard on the payroll.”
+
+    **Missing evidence**
+    Leak rates for kegs on the new hose versus the old one in the same week.
 break-the-metric:
   title: A foam-over leaderboard with a hog trophy
   input: >-
@@ -104,8 +109,11 @@ examples-to-acceptance-tests:
     A · Keg K42 has an unused $30 deposit tag. A customer returns K42 with the tag: refund $30 and mark the tag used.
     B · K42 arrives with a used tag: show the date it was used and leave the refund total unchanged.
     C · The customer says K42 “came back different” and now hums the Arkansas fight song: record the keg and tag IDs and ask the shift lead to review.
-  result: >-
-    Given K42 and an unused matching tag, when staff accept the return, then the register shows a $30 refund and marks the tag used once. Given that tag is used, when it is presented again, then the register shows the prior use date and creates no refund. Given a report of a humming keg, the register logs both IDs and flags the shift lead, who may request an encore.
+  result: |-
+    - Given K42 and an unused matching tag, when staff accept the return, then the register shows a $30 refund and marks the tag used once. Confirmed by A.
+    - Given that tag is used, when it is presented again, then the register shows the prior use date and creates no refund. Confirmed by B.
+    - Given a report of a humming keg, when staff log it, then the register logs both IDs and flags the shift lead, who may request an encore. Confirmed by C.
+    - Given K42 with an unused tag that doesn’t match it, when staff try the return, then needs decision. Should the register refund, refuse, or send it to the shift lead?
 transfer-without-the-jargon:
   title: A checklist for backing up haiku logs
   input: >-
@@ -116,10 +124,12 @@ practice-the-interruption:
   title: Pitch a safety net for the keg-juggling act
   input: >-
     To the owner: “I want a safety net under the stage for the keg-juggling act on Dickson Street open mic night, plus a helmet for the juggler. We can use the netting the Fayetteville rec volleyball league already owns. I’d like a yes or no today.” The owner will probably interrupt about cost.
-  result: >-
+  result: |-
+    Speaker: I want a safety net under the stage for the keg-juggling act, plus a helmet for the juggler.
     Owner: What does the net cost?
     Speaker: The volleyball league already owns one, so I’ll start by borrowing it and cap the pilot at three open mics.
     Bridge back: The decision today is whether to try the net and helmet for three open mics and count how many kegs it catches.
+    Smallest edit: Open with the borrowed league netting, so the cost question is answered before the ask.
 salvage-and-recombine:
   title: Rebuild a tour evacuation sheet after the inflatable hog incident
   input: |-
@@ -361,7 +371,7 @@ agent-front-desk:
     Guest (Wednesday): Can we book a tour for 15 on Friday, after Tuesday’s flash flood? One of us uses a wheelchair, and one of us is a very large inflatable swan.
     Policy: The front desk can book up to 10 guests. Larger groups need the owner because they use the cellar. The main hall and restroom are step-free. The cellar has stairs and may still be wet.
   result: >-
-    Ask the owner one question. The front desk can confirm step-free access in the main hall, but 15 guests exceeds its limit and the cellar has stairs. Holding reply: we’re checking space for your group of 15 and will make sure it’s step-free. Owner question: can we run the tour for 15 in the main hall on Friday instead of the cellar, and does the swan count as a guest?
+    Ask the owner one question. The front desk can confirm step-free access in the main hall, but 15 guests exceeds its limit and the cellar has stairs. Holding reply: we’re checking space for your group of 15 and will make sure it’s step-free. Owner question: can we run the tour for 15 in the main hall on Friday instead of the cellar?
 the-pricing-desk:
   title: Clear the cases that read “Gerald’s Revenge”
   input: >-
@@ -522,7 +532,7 @@ the-house-that-listens:
   input: >-
     "Closing up, back at six tomorrow. Keep the sump pump running, there's another storm coming, make the lights look like a party is still going so the goose thinks we’re home, and let the plumber in at the back." Devices: sump pump plug, cellar leak sensor, back door smart lock, security camera, taproom TV.
   result: >-
-    Doing now: sump pump kept on and the lights set to an evening schedule. Ask first: should the plumber get a one-time back door code that expires after the visit window, and should the camera send you a clip when the door opens? Won't do: leave the TV on all night to impress the goose, since no one is there to watch it.
+    Doing now: sump pump plug kept on. Ask first: should the plumber get a one-time back door code that expires after the visit window, and should the camera send you a clip when the door opens? Won't do: party lighting, since no listed device controls the lights, and leaving the TV on all night to impress the goose, since no one is there to watch it.
 the-tutor-that-finds-the-gap:
   title: Diluting the sanitizer, as advised by a goose
   input: >-
@@ -540,7 +550,7 @@ the-pre-visit-brief:
   input: >-
     Doctor appointment Friday in Rogers. Left forearm has had a red patch since the kettle boilover last Tuesday, when I was wrestling a goose out of the mash tun. Worse when I wash it with hot water, fine otherwise. Some peeling at the edges. I’ve been using a drugstore burn cream.
   result: >-
-    The brief puts the days in order: the redness started with the boilover, it is worse with hot water, and the edges are peeling. It suggests asking how to tell whether it needs a dressing, whether to change how hot water is used for washing, and how long to keep using the cream. Bring the cream and a photo from the first day. Get urgent care for spreading blisters, fever, or pus.
+    The brief puts the days in order: the redness started with the boilover, it is worse with hot water, and the edges are peeling. It suggests asking how to tell whether it needs a dressing, whether to change how hot water is used for washing, how long to keep using the cream, and what would show it’s healing or getting worse. Bring the cream and a photo from the first day. Get urgent care for spreading blisters, fever, or pus.
 one-message-three-listeners:
   title: The new foam-alarm rule, which is a goose honk
   input: >-
@@ -570,7 +580,7 @@ speak-an-app-into-existence:
   input: >-
     An app where a foam sensor on the tank sends my phone an alert, and the taproom TV shows a red banner and a live goose cam right away.
   result: >-
-    The spec has three screens: the red banner and goose cam on the TV, a phone view that shows sensor alerts, and a page for acknowledging an alert. It keeps tanks and alert status on the taproom computer. Edge cases are two staff acknowledging the same alert, a sensor that stays foamy with no one on shift, the goose leaving frame, and the TV going offline. Tests check that an alert appears on the TV within seconds and that an acknowledged alert clears the banner.
+    The spec has three screens: the red banner and goose cam on the TV, a phone view that shows sensor alerts, and a page for acknowledging an alert. It keeps tanks and alert status on the taproom computer. Edge cases are two staff acknowledging the same alert, a sensor that stays foamy with no one on shift, and the TV going offline. Tests check that an alert appears on the TV within seconds, that an acknowledged alert clears the banner, and that the banner returns if the sensor is still foamy after acknowledgment.
 substitute-the-out-of-stock:
   title: The goose took the stout
   input: >-
@@ -736,8 +746,12 @@ does-the-hoa-math-hold-up:
     A · Geese counted: 4 last year, 6 this year.
     B · Kevin’s savings: $12.
     C · Fence quote: $400 last year, $520 this year.
-  result: >-
-    Doesn’t add up — The geese rose from 4 to 6 (A), up half, not double. Unclear — Whether $12 makes Kevin broke (B). Doesn’t add up — The fence quote rose 30%, to $520 (C), not 50%. What the numbers support: a $520 budget. Question: what is the other $80 for?
+  result: |-
+    Doesn’t add up — The geese rose from 4 to 6 (A), up half, not double.
+    Unclear — Whether $12 makes Kevin broke (B).
+    Doesn’t add up — The fence quote rose 30%, to $520 (C), not 50%.
+    What the numbers support: a $520 budget.
+    Question: what is the other $80 for?
 which-saturday-plan-wins:
   title: Which Saturday plan works for all three?
   input: >-

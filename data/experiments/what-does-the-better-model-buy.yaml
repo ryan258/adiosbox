@@ -20,6 +20,6 @@ lab:
     - { key: challenger, label: Challenger reviewer }
   samples:
     - title: Written baseline review
-      text: Accept. The draft gives an example of roadwork causing a later arrival.
+      text: Accept. The simulated learner says, “Roadwork can make us arrive later even when we’re close.” The draft gives an example of roadwork causing a later arrival.
     - title: Written challenger review
-      text: Revise. The draft gives the explanation, then asks the learner to repeat it. Add a new scenario in which the distance changes and traffic clears.
+      text: Revise. The simulated learner says, “It’s not just distance, traffic matters too,” which repeats the draft without applying it. The draft gives the explanation, then asks the learner to repeat it. Add a new scenario in which the distance changes and traffic clears.

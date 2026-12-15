@@ -40,10 +40,10 @@ graph:
         and each failed claim into reason, at most 90 words.
 sampleTrace:
   - title: Draft the dispute
-    text: The truck was at the gate at 7:52, inside its appointment window, then waited 3 hours for a door. The rule says delivery is on time if the truck is at the gate within the window, so the $1,440 fine is not owed. Draft for the owner to send.
+    text: The truck was at the gate at 7:52, inside its appointment window, then waited 3 hours for a door. The rule says “a delivery is on time if the truck is at the gate within its appointment window,” so the $1,440 fine is not owed. Draft for the owner to send.
   - title: Review decision · Revise
     text: The fine checks out, 3% of $48,000 is $1,440. Two claims fail. The wait from check-in at 8:05 to the door at 10:35 is 2 hours 30 minutes, not 3 hours. And 7:52 is before the 8:00 window opens, so lead with the 8:05 check-in.
   - title: Draft the dispute · Revised
-    text: The truck checked in at 8:05, inside its 8:00 to 9:00 window, after reaching the gate at 7:52. It then waited 2 hours 30 minutes for a door, assigned at 10:35. The rule says delivery is on time if the truck is at the gate within the window, so the $1,440 fine (3% of $48,000) is not owed. Draft for the owner to send.
+    text: The truck checked in at 8:05, inside its 8:00 to 9:00 window, after reaching the gate at 7:52. It then waited 2 hours 30 minutes for a door, assigned at 10:35. The rule says “a delivery is on time if the truck is at the gate within its appointment window,” so the $1,440 fine (3% of $48,000) is not owed. Draft for the owner to send.
   - title: Review decision · Accept
     text: Every claim matches the log, with check-in at 8:05, the door at 10:35, and a 2 hour 30 minute wait. 3% of $48,000 is $1,440. The draft claims nothing the log does not show.

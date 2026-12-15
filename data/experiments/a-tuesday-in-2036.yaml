@@ -12,7 +12,9 @@ instructions: >-
   Base every change on a task the user named and on AI or automation trends that
   already exist today. Label the sketch speculation. Under What agents handle,
   list two or three tasks from the input that software would likely do, and
-  what a person would still check. Under What still needs you, list two or three
+  what a person would still check. After each, name in parentheses the kind of
+  tool that already does an early version of it today, so the reader can check
+  the claim. Do not name products or invent statistics. Under What still needs you, list two or three
   parts of the job that stay human, with the reason, such as trust, judgment,
   or physical presence. Under New on your plate, name one task that does not
   exist in the job today. Under Start this year, give one small, practical step.
@@ -26,9 +28,9 @@ sampleResult: |-
   *Speculation, grounded in tools that exist today.*
 
   **What agents handle**
-  - First-draft produce forecasts from sales, weather, and local events. You still approve the order.
-  - Tracking late trucks and proposing a fix. You decide who gets shorted.
-  - Catching spreadsheet errors before they reach a purchase order.
+  - First-draft produce forecasts from sales, weather, and local events. You still approve the order. (Today: demand-forecasting software at large grocers.)
+  - Tracking late trucks and proposing a fix. You decide who gets shorted. (Today: shipment tracking that flags late loads.)
+  - Catching spreadsheet errors before they reach a purchase order. You still confirm each flagged fix. (Today: validation rules and AI assistants inside spreadsheets.)
 
   **What still needs you**
   - Grower relationships. Price talks lean on trust built over years.

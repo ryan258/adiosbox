@@ -39,9 +39,9 @@ graph:
         Light Markdown (bold section labels, - bullets), up to 210 words.
 sampleTrace:
   - title: Find the upgrade’s gain
-    text: Assigned owners and due dates let someone identify pending actions without reading multiple meeting notes.
+    text: Assigned owners and due dates let someone identify pending actions without reading multiple meeting notes. Search could find a past task by keyword instead of scrolling the shared document, assuming it covers task text.
   - title: Find a behavior people rely on
-    text: New volunteers use historical notes to reconstruct why a decision was made. Searchable tasks alone may omit that context.
+    text: New volunteers use historical notes to reconstruct why a decision was made. Searchable tasks alone may omit that context. Members also read each action item directly below its reasoning, and it is unknown whether board cards keep that link.
   - title: Write before-and-after checks
     text: |-
       Gain · Ask a coordinator for every open task due this week. Pass if individual owners and due dates are easy to recover.

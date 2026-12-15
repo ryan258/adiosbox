@@ -45,7 +45,8 @@ graph:
         220 words.
 sampleTrace:
   - title: Map the backlog against the pickers
-    text: The five orders need 110 of the 120 picker minutes, so the hour fits on paper. The risk is #102, short one item, and #104, with two substitutions awaiting approval. Protecting promise times hands those two over incomplete or with unapproved swaps. Protecting complete orders holds them and moves their times. Orders #101, #103, and #105 are complete and can go on time either way.
+    text: >-
+      The five orders need 110 of the 120 picker minutes, so the hour fits on paper. The risk is #102, short one item, and #104, with two substitutions awaiting approval. Protecting promise times hands those two over incomplete or with unapproved swaps. Protecting complete orders holds them and moves their times. Orders #101, #103, and #105 are complete and can go on time either way.
   - title: Paused for your choice
     text: Protect promise times, protect complete orders, or stop here.
   - title: Sample path · Protect complete orders

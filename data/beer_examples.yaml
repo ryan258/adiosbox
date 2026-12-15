@@ -22,10 +22,15 @@ evidence-audit:
     Claim: Our alcohol-free tasting tray at First Friday on the Bentonville Square doubled newsletter signup rates.
     [A] March: 12 signups among 60 eligible visitors. April: 24 signups among 120 eligible visitors.
     [B] Staff began offering the tray at the April First Friday. The April event also had a second entrance off the Square.
-  result: >-
+  result: |-
     Supported — Signup totals doubled from 12 to 24 [A].
-    Both signup rates were 20%, so the claimed rate change is unsupported.
-    Publish: “Newsletter signups rose from 12 to 24 as eligible attendance doubled. We introduced the alcohol-free tray at the April First Friday.”
+    Contradicted — Both signup rates were 20%, so the claimed rate change is unsupported.
+
+    **Defensible rewrite**
+    “Newsletter signups rose from 12 to 24 as eligible attendance doubled. We introduced the alcohol-free tray at the April First Friday.”
+
+    **Missing evidence**
+    Signup rates for April visitors who tried the tray versus those who didn’t.
 break-the-metric:
   title: A flight count that can go wrong
   input: >-
@@ -102,8 +107,11 @@ examples-to-acceptance-tests:
     A · Bottle B17 has an unused $2 deposit token. A guest returns B17 and the token at the Fayetteville taproom: refund $2 and mark the token used.
     B · B17 arrives with a used token: show the date it was used and leave the refund total unchanged.
     C · The guest disputes the previous return: record the bottle and token IDs and ask the shift lead to review.
-  result: >-
-    Given B17 and an unused matching token, when staff accept the return, then the register shows a $2 refund and marks the token used once. Given that token is used, when it is presented again, then the register shows the prior use date and creates no refund.
+  result: |-
+    - Given B17 and an unused matching token, when staff accept the return, then the register shows a $2 refund and marks the token used once. Confirmed by A.
+    - Given that token is used, when it is presented again, then the register shows the prior use date and creates no refund. Confirmed by B.
+    - Given a guest disputes the previous return, when staff log the dispute, then the register records the bottle and token IDs and asks the shift lead to review. Confirmed by C.
+    - Given B17 with an unused token that doesn’t match it, when staff try the return, then needs decision. Should the register refund, refuse, or send it to the shift lead?
 transfer-without-the-jargon:
   title: A cellar checklist for float-trip photos
   input: >-
@@ -114,10 +122,12 @@ practice-the-interruption:
   title: Pitch an alcohol-free flight
   input: >-
     To the Rogers taproom committee: “I want a permanent alcohol-free flight with three rotating styles. Trail riders and Crystal Bridges visitors ask for one every weekend. We can use the same small glasses and let guests order singles. I’d like a yes or no today.” The manager will probably interrupt about cooler space.
-  result: >-
+  result: |-
+    Speaker: I want a permanent alcohol-free flight with three rotating styles.
     Manager: Which stock comes out of the cooler?
     Speaker: The proposal needs one shelf, so I’ll start with the current single-serve shelf and cap the pilot at three styles.
     Bridge back: The decision today is whether to try it for four weekends and see how often guests order it.
+    Smallest edit: Say up front that the flight needs one cooler shelf.
 salvage-and-recombine:
   title: Rebuild a Springdale brewery-tour welcome sheet
   input: |-
@@ -171,7 +181,7 @@ choose-what-to-protect:
   input: >-
     We have 16 seats for one tasting on Sunday at our Fayetteville taproom. Ten returning guests want the follow-up session and 14 first-timers, mostly new University of Arkansas grad students, are still waiting. We can staff only one session. The two groups need different starting material.
   result: >-
-    If you choose to protect access for first-timers, hold 12 seats for them and use the remaining four for a returning-guest waitlist. If you choose continuity, reserve ten follow-up seats instead. Publish which goal the allocation serves before opening the list.
+    If you choose to protect access for first-timers, seat all 14 of them and offer the last two seats to returning guests from a waitlist. If you choose continuity, reserve ten follow-up seats instead. Publish which goal the allocation serves before opening the list.
 release-or-rehearse:
   title: Rehearse the new flight board before First Friday
   input: >-
@@ -557,7 +567,7 @@ your-agent-meets-their-agent:
   title: Haggling over a used kegerator
   input: |-
     Buyer’s agent knows: I want a used two-tap kegerator for the taproom’s back patio in Fayetteville. I can pay up to $500. It must hold temperature overnight and come with a CO2 tank. I can pick it up Thursday with the brewery van. Don’t share the brewery’s bank details.
-    Seller’s agent knows: A bar in Springdale that’s closing is selling it, listed at $600. The CO2 tank is $60 extra. Won’t go below $450 for the kegerator alone. It has to be gone by Thursday. Cash or app only.
+    Seller’s agent knows: A bar in Springdale that’s closing is selling it, listed at $600. The CO2 tank is $40 extra. Won’t go below $450 for the kegerator alone. It has to be gone by Thursday. Cash or app only.
   result: >-
     The buyer’s agent offers $440 with the tank after an overnight temperature check, picked up Thursday. The seller’s agent counters at $510 including the tank. The buyer’s agent meets it at $495 with the tank, paid by app at pickup, and flags the price and payment for your OK. The seller’s agent accepts.
 the-house-that-listens:
@@ -583,7 +593,7 @@ the-pre-visit-brief:
   input: >-
     Doctor appointment Friday in Fayetteville. Right wrist has ached for two weeks, since we started hand-capping bottles for the holiday release. Worse when I twist a cap, fine at rest. Some tingling in two fingers in the morning. I've been wearing a drugstore brace at night.
   result: >-
-    The brief puts the two weeks in order: the aching started with hand-capping, it is worse when twisting, and there is morning tingling in two fingers. It suggests asking what could cause tingling with twisting pain, whether to change how the capping is done, and how long to use the brace. Bring the brace and a count of bottles capped per shift. Get urgent care for sudden weakness or numbness that spreads.
+    The brief puts the two weeks in order: the aching started with hand-capping, it is worse when twisting, and there is morning tingling in two fingers. It suggests asking what could cause tingling with twisting pain, whether to change how the capping is done, how long to use the brace, and what would show it’s getting better or worse. Bring the brace and a count of bottles capped per shift. Get urgent care for sudden weakness or numbness that spreads.
 one-message-three-listeners:
   title: The new ID check
   input: >-
@@ -613,7 +623,7 @@ speak-an-app-into-existence:
   input: >-
     An app where I mark a keg as kicked from my phone and the TV tap list at our Bentonville taproom updates right away.
   result: >-
-    The spec has three screens: the tap list on the TV, a phone view to mark kegs, and a page for the next keg on deck. It keeps taps and keg status on the taproom computer. Edge cases are two staff marking the same keg, a kicked keg with nothing on deck, and the TV going offline. Tests check that a kicked keg disappears within seconds and that an empty tap shows "coming soon."
+    The spec has three screens: the tap list on the TV, a phone view to mark kegs, and a page for the next keg on deck. It keeps taps and keg status on the taproom computer. Edge cases are two staff marking the same keg, a kicked keg with nothing on deck, and the TV going offline. Tests check that a kicked keg disappears within seconds, that an empty tap shows "coming soon," and that marking a kicked keg from two phones at once removes it only once.
 substitute-the-out-of-stock:
   title: Out of the seasonal stout
   input: >-
@@ -779,14 +789,18 @@ does-the-hoa-math-hold-up:
     A · Property tax: $6,000 last year, $9,000 this year.
     B · Insurance: $4,800 last year, $7,200 this year.
     C · All other building costs are flat.
-  result: >-
-    Holds — The increase is 15%: $4,000 to $4,600. Doesn’t add up — Taxes rose from $6,000 to $9,000 (A), up half, not double. Holds — Insurance rose 50%, from $4,800 to $7,200 (B). What the numbers support: costs rose $5,400 a year, $450 a month, against a $600 monthly increase. Question for the landlord: what covers the other $150 a month?
+  result: |-
+    Holds — The increase is 15%: $4,000 to $4,600.
+    Doesn’t add up — Taxes rose from $6,000 to $9,000 (A), up half, not double.
+    Holds — Insurance rose 50%, from $4,800 to $7,200 (B).
+    What the numbers support: costs rose $5,400 a year, $450 a month, against a $600 monthly increase.
+    Question for the landlord: what covers the other $150 a month?
 which-saturday-plan-wins:
   title: Which anniversary Saturday plan wins?
   input: >-
     Our Fayetteville taproom’s anniversary Saturday runs 11 a.m. to 7 p.m. with 3 staff and a $600 budget. Ideas: a live band, $400, needs one staff member on the door all day. A limited can release, $300 for labels and cans, needs 2 staff for the first 2 hours of the line. A Greenway ride meetup, $100 for snacks, needs one ride leader for 2 hours.
   result: >-
-    Keep the can release plus the ride meetup: $400 of the $600, and staff fit, with 2 on the release line from 11 to 1 and one leading the ride from 3 to 5. The band uses $400 and a door person all day, which leaves no budget or staff for the release. Spend the $200 left on a second ride or save it.
+    Keep the can release plus the ride meetup: $400 of the $600, and staff fit, with 2 on the release line from 11 to 1 and one leading the ride from 3 to 5. The band uses $400, which leaves only $200, short of the release’s $300, though the staff would still fit. Spend the $200 left on a second ride or save it.
 is-it-you-or-the-tide:
   title: Did the new patio fill the taproom, or did First Friday?
   input: >-

@@ -196,8 +196,8 @@
     },
     "change": "One family has reserved the saw for six Saturdays in a row. Another needs two tools for one repair.",
     "focus": {
-      "beer": "one guest returning for a second glass",
-      "canary": "two learners sharing an address",
+      "beer": "a friend collecting for another guest",
+      "canary": "forty unrelated adults sharing one address",
       "haywire": "repeat pours for the same volunteer"
     },
     "audit": true
@@ -1005,10 +1005,9 @@
   "bury-the-deciding-fact": {
     "question": "Which placement will earn both the decision and citation?",
     "options": [
-      "Beginning",
       "Middle",
       "End",
-      "All alike"
+      "Both alike"
     ],
     "reason": "A signed transmission log can outweigh a vivid label. Getting the decision right with the wrong source is a separate failure.",
     "check": "Match the decisive source ID and the decision separately. Did the evidence itself change between placements?",
@@ -2240,7 +2239,7 @@
       "About $11",
       "Nothing"
     ],
-    "reason": "The car costs $15.60 and seventy minutes cost $23.33. Only incremental travel belongs to the purchase when errands overlap.",
+    "reason": "The car costs $15.60 and seventy minutes cost $23.33, $38.93 in all, so about $11 of the $50 survives even when the whole trip is charged to the purchase. The shared return errand only adds to the case.",
     "check": "Price time and mileage separately. Which travel would happen even without the purchase?",
     "probe": {
       "question": "Which part of this answer will need the closest check?",
@@ -2748,7 +2747,7 @@
     "change": "The runner now recalls the ache began a week before mileage increased. Correct the timeline throughout the brief.",
     "focus": {
       "beer": "the sequence of wrist symptoms",
-      "canary": "the concern hidden by the Tuesday schedule",
+      "canary": "the concern hidden behind the two-week wait",
       "haywire": "what the brewer observed firsthand"
     },
     "audit": true

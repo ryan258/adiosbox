@@ -41,6 +41,6 @@ graph:
         explaining which stronger claim was dropped and why. Use supplied labels.
 sampleTrace:
   - title: Route selected · Narrow the claim
-    text: Missed appointments fell in count, but bookings fell in the same proportion. The reports do not isolate the pilot’s effect.
+    text: Missed appointments fell in count, but bookings fell in the same proportion, so the reports do not isolate the pilot’s effect.
   - title: Write the narrower claim
     text: Missed appointments went from 12 of 60 bookings in May to 6 of 30 in June (A, B). The missed-appointment rate stayed at 20%, and the reports do not establish a pilot effect.

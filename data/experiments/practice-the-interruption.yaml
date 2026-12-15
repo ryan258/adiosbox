@@ -20,9 +20,9 @@ sampleNotes: >-
   for late arrivals.” The board has to say yes or no this evening.
 stageOne: Locate the interruption
 sampleResult: |-
-  - “Monthly lottery” · “Does a family apply once per month or again for every session?”
-  - “It will be fairer” · “Fairer for whom? What problem with the current system are we trying to solve?”
-  - “A few seats” · “How many, and who decides if a late arrival gets one?”
+  - “Monthly lottery” · Missing: how often a family may need to apply · “Does a family apply once per month or again for every session?”
+  - “It will be fairer” · Missing: which problem with the current signup the lottery may solve · “Fairer for whom?”
+  - “A few seats” · Missing: how many seats, and who might decide who gets one · “How many seats will late arrivals get?”
 chain:
   title: Rehearse the recovery
   instructions: >-
@@ -38,5 +38,6 @@ chain:
     Board member: Fairer for whom?
     Presenter: The idea is to give families who can’t sign up immediately a chance. I don’t have signup data showing how often they miss out.
     Bridge: Tonight’s decision is whether that concern is worth a short trial before we make a permanent change.
+    Smallest edit: Replace “It will be fairer” with “It gives families who can’t sign up right away a chance.”
 
     Smallest edit: Replace “It will be fairer” with “The lottery would give families who sign up later a chance, and a trial would tell us who actually gets seats.”

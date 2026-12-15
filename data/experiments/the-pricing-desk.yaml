@@ -38,7 +38,7 @@ graph:
         if needed into reason, at most 90 words.
 sampleTrace:
   - title: Propose a promotion
-    text: “Buy one, get one free on Tuesdays.” Two loaves for $8 cost $6.20. Selling 20 more pairs fills the oven at 60.
+    text: “Buy one, get one free on Tuesdays.” Two loaves for $8 cost $6.20. Selling 10 more pairs fills the oven at 60.
   - title: Review decision · Revise
     text: The worst-case transaction is two loaves for $8 against $6.20 in cost, a 22.5% margin. That is below the 45% floor. Discount the second loaf instead of giving it away.
   - title: Propose a promotion · Revised

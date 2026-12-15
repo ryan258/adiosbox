@@ -40,7 +40,7 @@ graph:
         words.
 sampleTrace:
   - title: Settle up
-    text: The trip cost $352, so each person owes $88. Dee pays Ana $72 and Ben $16. Cal pays Ben $16.
+    text: The trip cost $352, so each person owes $88. Dee pays Ana $72 and Ben $16. Cal pays Ben $16. Draft for the group.
   - title: Review decision · Revise
     text: Only Ana, Ben, and Cal share the $36 of beer. The other $316 splits four ways at $79 each, plus $12 of beer for each drinker. Shares are $91 each for Ana, Ben, and Cal, and $79 for Dee.
   - title: Settle up · Revised

@@ -54,9 +54,9 @@ lab:
         cue: topic
   samples:
     - title: Prompt-only JSON
-      text: '{"route":"revise","reason":"Show with two times how a lower speed can outweigh less distance."}'
+      text: '{"route":"revise","reason":"Learner: “A crowd slows me down, but I can’t say why being closer could still mean arriving later.” Repair: show with two times how a lower speed can outweigh less distance."}'
     - title: Enforced JSON schema
-      text: '{"route":"revise","reason":"Use numbers to compare a shorter trip at a lower speed with the original estimate."}'
+      text: '{"route":"revise","reason":"Learner: “Traffic changes how fast I move, but closer should still mean sooner.” Repair: use numbers to compare a shorter trip at a lower speed with the original estimate."}'
     - title: What to check
       text: Both replies have exactly two fields and a usable route. The repair still needs to address the missing comparison.
 

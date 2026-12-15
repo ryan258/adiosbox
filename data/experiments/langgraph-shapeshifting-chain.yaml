@@ -84,4 +84,4 @@ sampleTrace:
     text: |-
       Open Drive / May newsletter / Review copy. Spend ten minutes reviewing the event listing and leave one note with any correction. The headline is already approved. The organizer still needs to choose the send time.
 
-      Checks · The draft location and approval scope match [B]. The review fits the available block in [C] as a proposed next action. The send time remains open.
+      Checks · Pass: the draft location and approval scope match [B]. Pass: the review fits the available block in [C] as a proposed next action. Pass: the send time remains open [C].

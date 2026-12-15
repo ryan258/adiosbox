@@ -57,10 +57,13 @@ sampleTrace:
       - The last physical count was 52 days ago.
 
       **Where to look**
-      Aisle 14, bay 3, then the overstock slot above it and the neighboring bays.
+      - Aisle 14, bay 3.
+      - Then the overstock slot above it.
+      - Then the neighboring bays.
 
       **Count request**
-      “Count Brand M 12-pack paper towels in aisle 14 and nearby, and report how many you find.”
+      - “Count Brand M 12-pack paper towels in aisle 14 and nearby, and report how many you find.”
 
       **Until it is counted**
-      Show the item as unavailable for new pickup orders. Leave the system count alone until a person counts.
+      - Show the item as unavailable for new pickup orders.
+      - Leave the system count alone until a person counts.
