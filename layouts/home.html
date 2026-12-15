@@ -14,8 +14,15 @@
   {{ if eq hugo.Environment "staging" }}<meta name="robots" content="noindex">{{ end }}
   <link rel="canonical" href="{{ .Permalink }}">
   <title>Adiosbox — Ryan's AI playground</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Adiosbox — Ryan's AI playground">
+  <meta property="og:description" content="{{ len $experiments }} small AI experiments, each with a worked example you can read without a key.">
+  <meta property="og:url" content="{{ .Permalink }}">
+  <meta name="twitter:card" content="summary">
   <link rel="icon" href="{{ "mark.svg" | relURL }}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{ "styles.css" | relURL }}">
+  {{/* Fingerprinted so a new deploy never pairs new markup with a cached stylesheet. */}}
+  {{ $styles := resources.Get "styles.css" | minify | fingerprint "sha256" }}
+  <link rel="stylesheet" href="{{ $styles.RelPermalink }}">
   {{ $graphModule := resources.Get "graph-runtime.js" | js.Build (dict "targetPath" "graph-runtime.js" "format" "esm" "target" "es2022" "minify" true) | fingerprint "sha256" }}
   {{ $app := resources.Get "js/app.js" | js.Build (dict "targetPath" "app.js" "format" "esm" "target" "es2022" "minify" true) | fingerprint "sha256" }}
   <script type="module" src="{{ $app.RelPermalink }}"></script>
@@ -51,9 +58,25 @@
       <h2 id="catalog-title" class="visually-hidden">Experiments</h2>
       <div class="catalog-filter" hidden>
         <label for="catalog-search">Find an experiment</label>
-        <input type="search" id="catalog-search" autocomplete="off">
+        <input type="search" id="catalog-search" autocomplete="off" aria-describedby="catalog-shortcuts">
+        <label for="catalog-kind">Type</label>
+        <select id="catalog-kind">
+          <option value="">Every type</option>
+          <option value="prompt">Single prompt</option>
+          <option value="chain">Two-step chain</option>
+          <option value="comparison">Prompt A vs. B</option>
+          <option value="fact">Change one fact</option>
+          <option value="graph">Graph (LangGraph)</option>
+          <option value="lab">Lab</option>
+          <option value="scored">Scored against a key</option>
+          <option value="one-call">One call or less</option>
+        </select>
+        <p class="help" id="catalog-shortcuts">Keys: <kbd>/</kbd> search · <kbd>[</kbd> <kbd>]</kbd> step through · <kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>Enter</kbd> run</p>
         <p class="status" id="catalog-search-status" role="status"></p>
       </div>
+      <ol class="shelf-jumps" aria-label="Jump to a shelf">
+        {{ range $index, $shelf := hugo.Data.shelves.shelves }}<li><a href="#shelf-{{ $shelf.key }}">{{ $shelf.title }}</a></li>{{ end }}
+      </ol>
       <section class="start-here" data-catalog-featured aria-labelledby="start-here-title">
         <h3 id="start-here-title">New here? Start with one of these</h3>
         <ul class="experiment-list">
@@ -116,7 +139,7 @@
       </div>
       <p id="call-trace-status" class="status" role="status"></p>
     </dialog>
-    <template id="step-options">{{ partial "step-options.html" . }}</template>
+    <template id="step-options">{{ partial "step-options.html" (dict) }}</template>
     <dialog id="handoff" class="handoff" aria-labelledby="handoff-title" aria-describedby="handoff-source">
       <form id="handoff-form" novalidate>
         <h2 id="handoff-title">Use in another experiment</h2>

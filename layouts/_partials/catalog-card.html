@@ -1,3 +1,6 @@
 {{- $cost := "1 call" -}}
 {{- if .comparison }}{{ $cost = "1 call per arm" }}{{ else if or .factTest .chain }}{{ $cost = "2 calls" }}{{ else if .graph }}{{ $cost = printf "Up to %d calls" .maxRequests }}{{ else if .lab }}{{ $cost = printf "Up to %s calls" (partial "lab-call-budget.html" .lab) }}{{ if eq .lab.mode "cold" }}{{ $cost = "0 calls" }}{{ end }}{{ end -}}
-<a href="#{{ .slug }}"><strong>{{ .title }}</strong><span>{{ .description }}</span><em class="chip">{{ $cost }}</em></a>
+{{- $kind := "prompt" }}{{ if .comparison }}{{ $kind = "comparison" }}{{ else if .factTest }}{{ $kind = "fact" }}{{ else if .chain }}{{ $kind = "chain" }}{{ else if .graph }}{{ $kind = "graph" }}{{ else if .lab }}{{ $kind = "lab" }}{{ end -}}
+{{- /* scored: the run grades itself against an answer key or expected decisions. */ -}}
+{{- $scored := or .factTest (and .lab (eq .lab.mode "prompt")) -}}
+<a href="#{{ .slug }}" data-kind="{{ $kind }}{{ if $scored }} scored{{ end }}{{ if in (slice "1 call" "0 calls") $cost }} one-call{{ end }}"><strong>{{ .title }}</strong><span>{{ .description }}</span><em class="chip">{{ $cost }}</em></a>

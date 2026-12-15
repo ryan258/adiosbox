@@ -11,15 +11,32 @@
       <button type="button" class="secondary" id="case-delete" disabled>Delete case</button>
       <button type="button" class="secondary" id="case-export" disabled>Export cases</button>
       <button type="button" class="secondary" id="case-import">Import cases</button>
+      <button type="button" class="secondary" id="case-rerun" disabled>Rerun this experiment’s cases</button>
       <input type="file" id="case-file" accept=".json,application/json" hidden>
     </div>
     <p class="status" id="case-library-status" role="status"></p>
+    <p class="help" id="case-rerun-help">Rerun runs every saved case of the selected case’s experiment, one after another, on the model now in Setup, and downloads a Markdown report: each case’s expected behavior beside what came back. Each run is also in the run log. Graphs that stop for your approval, blind comparisons, and cold restarts need you at each step, so they can’t be rerun this way.</p>
   </div>
   <div class="case-library-fields">
     <label class="handoff-append"><input type="checkbox" id="keep-draft"> Keep my latest edited setup in this browser</label>
     <p class="help">Keeps one setup including your prediction, responses and reveal progress. Opening it makes no calls. Save a case before switching tasks. Exported cases include this private text.</p>
     <button type="button" class="secondary" id="draft-open" disabled>Restore latest draft</button>
     <p class="status" id="draft-status" role="status"></p>
+  </div>
+</details>
+<details id="run-log" class="case-library run-log">
+  <summary>Run log</summary>
+  <p class="help">Every finished run across all experiments, newest first, from <code>runs/index.jsonl</code> in your Adiosbox data folder. Costs are what OpenRouter reported. Opening this makes no calls.</p>
+  <div class="case-library-fields">
+    <label for="run-log-filter">Filter by experiment, model, or outcome</label>
+    <input type="search" id="run-log-filter" autocomplete="off" spellcheck="false">
+  </div>
+  <p class="status" id="run-log-status" role="status"></p>
+  <div class="run-log-table" id="run-log-table"></div>
+  <div class="actions">
+    <button type="button" class="secondary" id="run-log-refresh">Refresh</button>
+    <button type="button" class="secondary" id="run-log-csv" disabled>Download shown runs as CSV</button>
+    <button type="button" class="secondary" id="run-log-checks" disabled>Download pass rates as CSV</button>
   </div>
 </details>
 <dialog id="save-case" class="handoff" aria-labelledby="save-case-title" aria-describedby="save-case-source">

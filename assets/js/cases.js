@@ -1,12 +1,16 @@
 import { cleanProgress } from './play-state.js';
 import { progressFor, restoreProgress } from './predict.js';
 import limits from '../limits.json' with { type: 'json' };
-import { graphLabModes, isRunBusy } from './run-state.js';
+import { describeRunSummary, graphLabModes, isRunBusy, summarizeRun } from './run-state.js';
+import { runOutputs } from './run-export.js';
 import { hasDiskStore, loadDiskCases, saveDiskCases } from './store.js';
 
 const prefix = 'adiosbox.case.1.';
 const draftKey = 'adiosbox.draft.1';
 const draftSetting = 'adiosbox.keep-draft.1';
+// Deletions as {id, deletedAt}, shared through the disk copy so another browser does not bring a deleted case back.
+const deletedKey = 'adiosbox.deleted.1';
+const markerDays = 30;
 const draftId = '00000000-0000-4000-8000-000000000000';
 const format = 'adiosbox-cases';
 const schemaVersion = 1;
@@ -14,15 +18,33 @@ const fieldName = /^(?:notes|instructions(?:-b)?|minutes|(?:role|fact):[A-Za-z][
 // Must catch everything KEY_TEXT in scripts/playground.py refuses, or one case blocks every disk save.
 const keyPattern = /sk-or-v1-[\w-]{16,}/i;
 
-// Copy disk cases this browser lacks into storage. Browser copies win, since they are the newest edits.
+// Copy disk cases into storage when this browser lacks them or holds an older save of the same case
+// (another browser on this launcher edited it). Otherwise the browser copy wins.
 // skipped counts entries that would not validate or fit, so the caller can refuse to mirror a partial library.
-export function restoreCases(cases, storage) {
+export function restoreCases(cases, storage, deleted = []) {
   let restored = 0;
   let skipped = 0;
+  const markers = mergeMarkers(readMarkers(storage), deleted);
+  const text = JSON.stringify(markers);
+  if (text !== (storage.getItem(deletedKey) ?? '[]')) {
+    try {
+      storage.setItem(deletedKey, text);
+    } catch {
+      // A full browser still applies the markers below; they stay on disk for next time.
+    }
+  }
+  // A deletion beats every save made before it, here or on disk; a save made after it wins.
+  const deletedAt = new Map(markers.map(({ id, deletedAt }) => [id, deletedAt]));
+  for (const [id, when] of deletedAt) {
+    const local = storage.getItem(prefix + id);
+    if (local !== null && savedAtOf(local) <= when) storage.removeItem?.(prefix + id);
+  }
   for (const value of Array.isArray(cases) ? cases : []) {
     try {
       const record = cleanCase(value);
-      if (storage.getItem(prefix + record.id) !== null) continue;
+      if (record.savedAt <= (deletedAt.get(record.id) ?? -Infinity)) continue;
+      const existing = storage.getItem(prefix + record.id);
+      if (existing !== null && !(savedAtOf(existing) < record.savedAt)) continue;
       storage.setItem(prefix + record.id, JSON.stringify(record));
       restored += 1;
     } catch {
@@ -30,6 +52,33 @@ export function restoreCases(cases, storage) {
     }
   }
   return { restored, skipped };
+}
+
+export function readMarkers(storage) {
+  try {
+    return mergeMarkers(JSON.parse(storage.getItem(deletedKey) ?? '[]'));
+  } catch {
+    return [];
+  }
+}
+
+// Valid, newest per id, and younger than markerDays.
+export function mergeMarkers(...lists) {
+  const cutoff = Date.now() - markerDays * 86_400_000;
+  const newest = new Map();
+  for (const marker of lists.flat()) {
+    if (!/^[a-f0-9-]{36}$/.test(marker?.id ?? '') || !Number.isSafeInteger(marker.deletedAt) || marker.deletedAt < cutoff) continue;
+    if (!(newest.get(marker.id) >= marker.deletedAt)) newest.set(marker.id, marker.deletedAt);
+  }
+  return [...newest].map(([id, deletedAt]) => ({ id, deletedAt }));
+}
+
+function savedAtOf(text) {
+  try {
+    return JSON.parse(text)?.savedAt;
+  } catch {
+    return undefined; // Unreadable: keep it for recovery rather than overwrite it.
+  }
 }
 
 export function cleanCase(value) {
@@ -76,6 +125,23 @@ export function mayReplaceSetup(experiment, status, message = '', { keepDraft = 
   }
   if (keepDraft) return !message || window.confirm(message);
   return confirmSetupReplacement(experiment, message);
+}
+
+// The rerun report: each saved case's expected behavior beside what came back. Exported for the tests.
+export function rerunReport({ title, slug, model, date, total, results }) {
+  const fence = text => {
+    const ticks = '`'.repeat(Math.max(3, ...[...String(text).matchAll(/`+/g)].map(([run]) => run.length + 1)));
+    return `${ticks}text\n${text}\n${ticks}`;
+  };
+  const lines = [`# Rerun: ${title}`, '', `- Experiment: \`${slug}\``, `- Model: \`${model}\``, `- When: ${date}`,
+    `- Cases: ${results.length} of ${total} run`, ''];
+  for (const [index, result] of results.entries()) {
+    lines.push(`## ${index + 1}. ${result.name}`, '', `**Expected:** ${result.expected || '(none written)'}`, '',
+      `**Outcome:** ${result.state}${result.cost ? ` · ${result.cost}` : ''}${result.note ? ` · ${result.note}` : ''}`, '');
+    for (const output of result.outputs ?? []) lines.push(`### ${output.title || 'Output'}`, '', fence(output.text), '');
+  }
+  lines.push('Judge each output against its expected behavior yourself; this report does not grade free text.', '');
+  return lines.join('\n');
 }
 
 export function matchingCaseReceipt(setup, revision, recent, saved) {
@@ -139,6 +205,9 @@ export function setupCases(experiments, model, openExperiment) {
   // One disk save at a time. Each reads the library when it starts, so the last one to land is the newest.
   let mirrorQueue = Promise.resolve();
   let restoredNote = '';
+  // The disk copy's revision when this browser last read or wrote it; a save that names an older one is refused.
+  let diskRevision;
+  let retrying = false;
 
   function mirror() {
     if (!hasDiskStore()) return;
@@ -156,13 +225,44 @@ export function setupCases(experiments, model, openExperiment) {
     } catch (error) {
       draftNote = ` The draft was left out: ${error.message}`;
     }
+    // The mirror replaces cases.json, so a case this browser cannot read would vanish from disk too.
+    const unreadable = unreadableCount();
+    if (unreadable) {
+      show(diskStatus, `Saved in this browser only. ${unreadable} stored ${unreadable === 1 ? 'case is' : 'cases are'} unreadable here, so the disk copy is left as it was. Export your cases to keep a backup.`, true);
+      return;
+    }
     try {
-      await saveDiskCases({ format, schemaVersion, cases: readCases(), draft });
+      ({ revision: diskRevision } = await saveDiskCases({ format, schemaVersion, cases: readCases(), draft,
+        deleted: readMarkers(localStorage), revision: diskRevision }));
       show(diskStatus, `${restoredNote}Disk copy saved at ${new Date().toLocaleTimeString()}.${draftNote}`, Boolean(draftNote));
       restoredNote = '';
     } catch (error) {
+      if (error.conflict && !retrying) {
+        // Another browser saved since this one read the disk copy. Merge its cases in, then save once more.
+        retrying = true;
+        try {
+          if (await restoreFromDisk()) await saveToDisk();
+        } finally {
+          retrying = false;
+        }
+        return;
+      }
       show(diskStatus, `Saved in this browser only. ${error.message}`, true);
     }
+  }
+
+  function unreadableCount() {
+    let count = 0;
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key?.startsWith(prefix)) continue;
+      try {
+        if (key !== prefix + cleanCase(JSON.parse(localStorage.getItem(key))).id) count += 1;
+      } catch {
+        count += 1;
+      }
+    }
+    return count;
   }
 
   function write(key, value) {
@@ -223,6 +323,7 @@ export function setupCases(experiments, model, openExperiment) {
     const experiment = byId.get(selected?.experiment);
     get('case-open').disabled = !selected || !experiment;
     get('case-delete').disabled = !selected;
+    get('case-rerun').disabled = !selected || !experiment || !rerunnable(experiment);
     get('case-export').disabled = records.length === 0;
     summary.textContent = selected
       ? [experiment?.querySelector('h2').textContent || 'Experiment unavailable in this build', experiment?.dataset.lab !== 'cold' && selected.expected]
@@ -325,14 +426,14 @@ export function setupCases(experiments, model, openExperiment) {
   dialog.addEventListener('close', () => { if (!dialog.open) saving = undefined; });
   select.addEventListener('change', describeSelection);
 
-  function restore(record, status, draft = false) {
+  function restore(record, status, draft = false, quiet = false) {
     const experiment = byId.get(record?.experiment);
-    if (!experiment) return;
+    if (!experiment) return false;
     const fields = workbenchFields(experiment);
-    const edited = [...fields].some(([name, field]) =>
+    const edited = !quiet && [...fields].some(([name, field]) =>
       field.value !== field.defaultValue && field.value !== record.fields[name]);
     if (!mayReplaceSetup(experiment, status, edited ? 'Replace the current workbench input with this saved setup?' : '',
-      { keepDraft: true })) return;
+      { keepDraft: true })) return false;
     for (const [name, field] of fields) field.value = record.fields[name] ?? field.defaultValue;
     model.value = record.model;
     model.dispatchEvent(new CustomEvent('change', { detail: { restored: true } }));
@@ -357,9 +458,133 @@ export function setupCases(experiments, model, openExperiment) {
     const firstField = coldForm && !coldForm.hidden
       ? experiment.querySelector('[data-part="cold-next"]') : fields.get('notes');
     openExperiment(experiment, firstField);
+    return true;
   }
 
   get('case-open').addEventListener('click', () => restore(selectedCase(), libraryStatus));
+
+  // Rerun every saved case of one experiment on the current model, then download a dated report.
+  const rerun = get('case-rerun');
+  let stopRerun = null;
+  rerun.addEventListener('click', async () => {
+    if (stopRerun) {
+      stopRerun();
+      return;
+    }
+    const experiment = byId.get(selectedCase()?.experiment);
+    if (!experiment || !rerunnable(experiment)) return;
+    const cases = records.filter(record => record.experiment === experiment.id).sort((a, b) => a.savedAt - b.savedAt);
+    const title = experiment.querySelector('h2').textContent.trim();
+    const modelId = model.value.trim();
+    // Unsaved edits would be replaced without the usual prompt, so ask for a save first.
+    const fields = workbenchFields(experiment);
+    const dirty = [...fields].some(([, field]) => field.value !== field.defaultValue) &&
+      !cases.some(record => [...fields].every(([name, field]) => field.value === (record.fields[name] ?? field.defaultValue)));
+    if (dirty) {
+      show(libraryStatus, `“${title}” has unsaved input. Save it as a case or load its sample, then rerun.`, true);
+      return;
+    }
+    const calls = callsPerRun(experiment, modelId);
+    if (!window.confirm(`Rerun ${cases.length} saved ${cases.length === 1 ? 'case' : 'cases'} of “${title}” on ${modelId}? ` +
+      `That is up to ${cases.length * calls} base calls${calls > baseCalls(experiment) ? ' (this lab’s repeat and extra-model settings apply to every case)' : ''}, plus any retries, billed to your OpenRouter key. ` +
+      'Model overrides saved with a case are cleared, so every role uses this model. ' +
+      'The workbench’s current result is replaced; earlier runs stay in the run log.')) return;
+    let stopped = false;
+    stopRerun = () => { stopped = true; show(libraryStatus, 'Stopping after the current case…'); };
+    rerun.textContent = 'Stop after this case';
+    const results = [];
+    try {
+      for (const [index, record] of cases.entries()) {
+        if (stopped) break;
+        show(libraryStatus, `Rerunning case ${index + 1} of ${cases.length}: ${record.name}…`);
+        if (!restore(record, libraryStatus, false, true)) break;
+        model.value = modelId;
+        // A case's saved role models would override the model the report names.
+        for (const field of experiment.querySelectorAll('[data-role-model]')) field.value = '';
+        model.dispatchEvent(new CustomEvent('change', { detail: { restored: true } }));
+        // An A/B workbench runs each arm from its own button; run both so the comparison survives.
+        const arms = [];
+        for (const button of runButtons(experiment)) {
+          arms.push(await runOnce(experiment, button));
+          if (arms.at(-1).state === 'timed out') break;
+        }
+        const result = arms.length < 2 ? arms[0] ?? { state: 'not run', note: 'No run button was available.' } : {
+          state: arms.map(arm => arm.state).join(' / '),
+          cost: arms.map(arm => arm.cost).filter(Boolean).join('; '),
+          note: arms.map(arm => arm.note).filter(Boolean).join(' '),
+          outputs: arms.flatMap(arm => arm.outputs ?? []),
+        };
+        results.push({ name: record.name, expected: record.expected, ...result });
+        if (arms.some(arm => arm.state === 'timed out')) break;
+      }
+    } finally {
+      stopRerun = null;
+      rerun.textContent = 'Rerun this experiment’s cases';
+    }
+    if (!results.length) return;
+    const date = new Date();
+    download(rerunReport({ title, slug: experiment.id, model: modelId, date: date.toISOString(), total: cases.length, results }),
+      `adiosbox-rerun-${experiment.id}-${date.toISOString().slice(0, 10)}.md`, 'text/markdown');
+    const ran = results.filter(result => result.state !== 'not run').length;
+    show(libraryStatus, `${ran} of ${cases.length} cases ran${ran < results.length ? `, ${results.length - ran} could not start (reasons in the report)` : ''}. The report downloaded${ran ? ', and each run is in the run log' : ''}.`, ran < results.length);
+  });
+
+  // Mirrors repeatPlan in comparison-lab.js: prompt labs multiply by runs per model and extra models.
+  function callsPerRun(experiment, modelId) {
+    const repeat = experiment.querySelector('[data-part="repeat"]');
+    const repeats = repeat ? Math.min(10, Math.max(1, Math.trunc(repeat.valueAsNumber) || 1)) : 1;
+    const extras = (experiment.querySelector('[data-part="extra-models"]')?.value ?? '').split('\n').map(line => line.trim()).filter(Boolean);
+    return baseCalls(experiment) * repeats * new Set([modelId, ...extras]).size;
+  }
+
+  // Prompt workbenches have no data-base-calls: chains and fact tests make two calls, and a rerun runs both A/B arms.
+  function baseCalls(experiment) {
+    return Number(experiment.dataset.baseCalls) || (experiment.hasAttribute('data-chain') ||
+      experiment.hasAttribute('data-fact-test') || experiment.querySelector('[data-part="run-b"]') ? 2 : 1);
+  }
+
+  function runButtons(experiment) {
+    const first = [...experiment.querySelectorAll('form button[type="submit"]')].find(item => !item.disabled && item.checkVisibility());
+    const second = experiment.querySelector('form button[data-part="run-b"]');
+    return [first, second].filter((button, index, list) => button && list.indexOf(button) === index);
+  }
+
+  function rerunnable(experiment) {
+    return !['checkpoint', 'adaptive', 'orchestrated', 'orchestrated-subgraphs'].includes(experiment.dataset.graphMode) &&
+      !['blind', 'cold'].includes(experiment.dataset.lab);
+  }
+
+  // Submit one run button and wait for that run to settle.
+  function runOnce(experiment, button) {
+    return new Promise(resolve => {
+      const limit = setTimeout(() => finish({ state: 'timed out', note: 'Still running; the rerun stopped here.' }),
+        (callsPerRun(experiment, model.value.trim()) * 3 + 1) * limits.callSeconds * 1000);
+      const settled = ({ detail: { run, state } }) => finish({
+        state, cost: describeRunSummary(summarizeRun(run)), outputs: runOutputs(experiment, run) });
+      // Refused before any call (say, no key or a router where a specific model is required): read why.
+      const idle = () => setTimeout(() => finish({ state: 'not run',
+        note: experiment.querySelector('[data-part="run-status"]')?.textContent.trim() || 'The run did not start.' }), 0);
+      function finish(result) {
+        clearTimeout(limit);
+        experiment.removeEventListener('run-settled', settled);
+        experiment.removeEventListener('run-idle', idle);
+        resolve(result);
+      }
+      experiment.addEventListener('run-settled', settled);
+      experiment.addEventListener('run-idle', idle);
+      button.form.requestSubmit(button);
+      if (!isRunBusy(experiment)) setTimeout(() => { if (!isRunBusy(experiment)) idle(); }, 0);
+    });
+  }
+
+  function download(text, name, type) {
+    const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
 
   function readDraft() {
     const saved = localStorage.getItem(draftKey);
@@ -468,11 +693,15 @@ export function setupCases(experiments, model, openExperiment) {
     const record = selectedCase();
     if (!record || !window.confirm(`Delete the saved case “${record.name}” from this browser?`)) return;
     try {
-      erase(prefix + record.id);
+      // Erase first: on a full browser that frees the room the marker needs.
+      localStorage.removeItem(prefix + record.id);
+      localStorage.setItem(deletedKey, JSON.stringify(mergeMarkers(readMarkers(localStorage), [{ id: record.id, deletedAt: Date.now() }])));
+      mirror();
       refresh('');
       show(libraryStatus, `Deleted ${record.name}.`);
     } catch {
-      show(libraryStatus, 'The browser could not delete this case.', true);
+      refresh('');
+      show(libraryStatus, 'The browser could not finish deleting this case. Free some browser storage and delete it again if it returns.', true);
     }
   });
 
@@ -500,10 +729,12 @@ export function setupCases(experiments, model, openExperiment) {
         throw new Error('Choose an Adiosbox case export.');
       }
       const cases = imported.cases.map(cleanCase);
+      const deleted = new Set(readMarkers(localStorage).map(({ id }) => id));
       for (const record of cases) {
         const key = prefix + record.id;
         if (localStorage.getItem(key) !== null) continue;
-        write(key, JSON.stringify(record));
+        // Importing a deleted case brings it back on purpose; saving it now keeps the old deletion from winning.
+        write(key, JSON.stringify(deleted.has(record.id) ? { ...record, savedAt: Date.now() } : record));
         added.push(key);
       }
       refresh();
@@ -523,29 +754,41 @@ export function setupCases(experiments, model, openExperiment) {
   refreshDraft();
   restoreFromDisk();
 
-  // Add disk cases this browser lacks. Browser copies win, since they are the newest edits.
+  // Add disk cases this browser lacks or holds an older save of. Returns true when mirroring may continue.
   async function restoreFromDisk() {
-    if (!hasDiskStore()) return;
+    if (!hasDiskStore()) return false;
+    let disk;
     try {
-      const disk = await loadDiskCases();
-      const { restored, skipped } = restoreCases(disk?.cases, localStorage);
-      if (disk?.draft && localStorage.getItem(draftKey) === null) {
-        localStorage.setItem(draftKey, JSON.stringify(cleanCase(disk.draft)));
-        localStorage.setItem(draftSetting, 'yes');
-      }
-      refresh();
-      refreshDraft();
-      // Mirroring replaces cases.json, so it stays off while this browser lacks any disk case.
-      if (skipped) {
-        show(diskStatus, `${skipped} saved ${skipped === 1 ? 'case' : 'cases'} on disk could not be loaded here, so the disk copy is left untouched and new saves stay in this browser only. Export your cases, then free browser storage or fix ${skipped === 1 ? 'that case' : 'those cases'} in cases.json.`, true);
-        return;
-      }
-      diskReady = true;
-      if (restored) restoredNote = `Restored ${restored} saved ${restored === 1 ? 'case' : 'cases'} from the disk copy. `;
-      mirror();
+      disk = await loadDiskCases();
     } catch (error) {
       // Without a readable disk copy, mirroring stays off so it cannot overwrite what is on disk.
+      diskReady = false;
       show(diskStatus, `The disk copy is unavailable, so cases are saved in this browser only. ${error.message}`, true);
+      return false;
     }
+    const { restored, skipped } = restoreCases(disk?.cases, localStorage, disk?.deleted);
+    let draftNote = '';
+    if (disk?.draft && localStorage.getItem(draftKey) === null) {
+      // A draft that no longer validates must not switch off disk saves for the cases.
+      try {
+        localStorage.setItem(draftKey, JSON.stringify(cleanCase(disk.draft)));
+        localStorage.setItem(draftSetting, 'yes');
+      } catch (error) {
+        draftNote = `The saved draft on disk was not restored: ${error.message} `;
+      }
+    }
+    refresh();
+    refreshDraft();
+    // Mirroring replaces cases.json, so it stays off while this browser lacks any disk case.
+    if (skipped) {
+      diskReady = false;
+      show(diskStatus, `${skipped} saved ${skipped === 1 ? 'case' : 'cases'} on disk could not be loaded here, so the disk copy is left untouched and new saves stay in this browser only. Export your cases, then free browser storage or fix ${skipped === 1 ? 'that case' : 'those cases'} in cases.json.`, true);
+      return false;
+    }
+    diskRevision = disk?.revision;
+    diskReady = true;
+    restoredNote = draftNote + (restored ? `Restored ${restored} saved ${restored === 1 ? 'case' : 'cases'} from the disk copy. ` : '');
+    if (!retrying) mirror();
+    return true;
   }
 }

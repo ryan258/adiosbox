@@ -138,6 +138,13 @@ input { min-width: 0; }
 .raw-result pre { max-height: 20rem; }
 .catalog-filter { margin-block: .75rem 1rem; max-width: 28rem; }
 .catalog-filter label { display: block; font-weight: 700; }
+.catalog-filter .help { margin-top: .35rem; font-size: .85rem; color: var(--muted); }
+kbd { padding: 0 .3rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: .2rem; background: var(--paper); font: .8rem var(--letter); }
+.shelf-jumps { display: flex; flex-wrap: wrap; gap: .35rem .5rem; margin: 0 0 1.5rem; padding: 0; list-style: none; font: .85rem/1.3 var(--letter); counter-reset: shelf; }
+.shelf-jumps a { display: inline-flex; align-items: center; min-height: 2rem; padding: .15rem .55rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--paper); text-decoration: none; counter-increment: shelf; }
+.shelf-jumps a::before { content: counter(shelf); margin-right: .35rem; font-weight: 700; color: var(--muted); }
+.shelf-jumps a:hover { border-color: var(--accent); background: var(--tint); }
+.shelf h3 { scroll-margin-top: 1rem; }
 [data-part="run-budget"], [data-part="pickup-budget"], [data-part="repair-budget"] { margin-top: .45rem; overflow-wrap: anywhere; }
 .result[data-source] blockquote { padding-inline-start: .85rem; border-inline-start: 3px solid var(--line); color: var(--muted); }
 .result[data-source] hr { border: 0; border-top: 1px solid var(--line); }
@@ -496,3 +503,14 @@ body:has(.output.is-fullscreen) { overflow: hidden; }
 @media (min-width: 48rem) {
   .awaiting-prediction .prediction-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Run log: a wide table that scrolls on its own instead of widening the page. */
+.run-log input[type="search"] { width: 100%; padding: .55rem; font: inherit; border: 1px solid var(--field); border-radius: .2rem; background: var(--paper); color: var(--ink); }
+.run-log-table { overflow-x: auto; margin-block: .5rem; }
+.run-log-table table { border-collapse: collapse; font-size: .88rem; min-width: 44rem; }
+.run-log-table th, .run-log-table td { text-align: left; padding: .3rem .55rem; border-bottom: 1px solid var(--field); vertical-align: top; }
+
+#catalog-kind { margin-top: .25rem; padding: .45rem; font: inherit; border: 1px solid var(--field); border-radius: .2rem; background: var(--paper); color: var(--ink); }
+.catalog-filter label[for="catalog-kind"] { margin-top: .55rem; }
+.run-log-outputs pre { white-space: pre-wrap; max-height: 24rem; overflow: auto; margin: .25rem 0 .75rem; }
+.run-log-outputs h4 { margin: .5rem 0 0; font-size: .88rem; }

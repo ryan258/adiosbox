@@ -2,3 +2,11 @@ baseURL = 'https://adiosbox.com/'
 locale = 'en-us'
 title = 'Adiosbox'
 disableKinds = ['taxonomy', 'term', 'RSS']
+
+# styles.css stays in static/ but is also an asset, so the page links a fingerprinted copy.
+[[module.mounts]]
+source = 'assets'
+target = 'assets'
+[[module.mounts]]
+source = 'static/styles.css'
+target = 'assets/styles.css'

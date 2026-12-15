@@ -7,6 +7,7 @@ import { mayReplaceSetup, readCaseSetup, setupCases } from './cases.js';
 import { checkFactPair, compareFactChecks, prepareFactInputs, sameFactScenario } from './fact-test.js';
 import { appendRunRecord, runRecordText, setupHandoff } from './handoff.js';
 import { setupLab } from './comparison-lab.js';
+import { setupRunLog } from './run-log.js';
 import { redactTraceText, setupCallTrace, traceBody } from './call-trace.js';
 import { sourceText } from './markdown.js';
 import { formatWrittenResults, renderResult } from './layouts.js';
@@ -567,6 +568,13 @@ function setupGraph(experiment) {
   choices.addEventListener('input', checkpoint);
   experiment.addEventListener('resume-approval', event => {
     if (active || !local || event.detail.input !== notes.value.trim()) return;
+    // Replaying the approval under different models would mix them silently in one run record.
+    const picks = currentRoleModels();
+    const changed = event.detail.roles?.filter(([role, id]) => picks.has(role) && picks.get(role) !== id);
+    if (changed?.length) {
+      setStatus(runStatus, `The saved approval used ${changed.map(([role, id]) => `${roleLabel(role)}: ${id}`).join(', ')}. Pick those models again to resume, or run the graph from the start.`, true);
+      return;
+    }
     resumePoint = event.detail;
     try { part('experiment-form').requestSubmit(run); }
     finally { resumePoint = undefined; }
@@ -576,6 +584,7 @@ function setupGraph(experiment) {
   const runBudget = part('run-budget');
   const modelRoles = spec.roleModels ? spec.roleModels.map(({ key }) => key) : Object.keys(spec.nodes);
   const roleLabel = role => spec.roleModels?.find(model => model.key === role)?.title ?? spec.nodes[role]?.title ?? role;
+  const currentRoleModels = () => new Map(modelRoles.map(role => [role, chooseModel(modelFields.get(role), model.value.trim()).id]));
   function budget() {
     const picks = modelRoles.map(role => ({ label: roleLabel(role), id: chooseModel(modelFields.get(role), model.value.trim()).id }));
     makeRunStatus(runBudget, picks, `Up to ${experiment.dataset.baseCalls} base calls.`);
@@ -794,7 +803,8 @@ function setupGraph(experiment) {
             includeUsage: true,
           }));
           if (['prepare','profile','plan'].includes(node)) {
-            current.prepared = { input, content: result.content, model: result.reportedModel || modelId, node };
+            current.prepared = { input, content: result.content, model: result.reportedModel || modelId, node,
+              roles: [...current.roleModels].map(([role, selection]) => [role, selection.id]) };
           }
           return { ...result, requestedModel: modelId };
         },
@@ -954,7 +964,20 @@ for (const experiment of experiments) {
   }
 }
 
-const cancelRequests = experiments.map(experiment => {
+// One broken workbench must not take the other hundred down with it: mark it and move on.
+function guardSetup(experiment, setup) {
+  try {
+    return setup() ?? (() => {});
+  } catch (error) {
+    console.error(`Adiosbox: ${experiment.id} failed to start`, error);
+    const status = experiment.querySelector('[data-part="run-status"]');
+    if (status) setStatus(status, 'This workbench failed to start. Reload the page; the written sample is still readable.', true);
+    experiment.querySelectorAll('form button[type="submit"]').forEach(button => { button.disabled = true; });
+    return () => {};
+  }
+}
+
+const cancelRequests = experiments.map(experiment => guardSetup(experiment, () => {
   if (experiment.hasAttribute('data-lab')) {
     return setupLab(experiment, {
       ...labUI,
@@ -962,7 +985,7 @@ const cancelRequests = experiments.map(experiment => {
     });
   }
   return experiment.hasAttribute('data-graph') ? setupGraph(experiment) : setupExperiment(experiment);
-});
+}));
 
 document.getElementById('clear-key')?.addEventListener('click', () => {
   key.value = '';
@@ -1008,10 +1031,13 @@ function openExperiment(experiment, notes) {
 
 for (const panel of experiments) {
   const card = JSON.parse(document.getElementById('play-' + panel.id).value);
-  cancelRequests.push(setupPrediction(panel, { model, key, local, modelIdPattern, completeOnce, card }));
+  cancelRequests.push(guardSetup(panel, () => setupPrediction(panel, { model, key, local, modelIdPattern, completeOnce, card })));
 }
 setupHandoff(experiments, openExperiment);
-if (local) setupCases(experiments, model, openExperiment);
+if (local) {
+  setupCases(experiments, model, openExperiment);
+  setupRunLog(experiments);
+}
 
 for (const experiment of experiments) for (const example of experiment.querySelectorAll('[data-example]')) {
   const name = { canary: 'canary', haywire: 'brewery mishap' }[example.dataset.example] ?? 'beer example';
@@ -1077,32 +1103,37 @@ const initialExperiment = linkedExperiment();
 selectExperiment(initialExperiment ?? experiments[0]);
 
 const search = document.getElementById('catalog-search');
+const kind = document.getElementById('catalog-kind');
 const shelves = [...document.querySelectorAll('[data-catalog-shelf]')].map(section => ({
   section,
   cards: [...section.querySelectorAll('li')].map(card => ({
     card,
     text: `${section.querySelector('h3').textContent} ${card.textContent}`.toLocaleLowerCase(),
+    kinds: card.querySelector('[data-kind]')?.dataset.kind.split(' ') ?? [],
   })),
 }));
 const featured = document.querySelector('[data-catalog-featured]');
 const searchStatus = document.getElementById('catalog-search-status');
 search.parentElement.hidden = false;
-search.addEventListener('input', () => {
+function filterCatalog() {
   const query = search.value.trim().toLocaleLowerCase();
   const terms = query.split(/\s+/);
+  const type = kind.value;
   let matches = 0;
   for (const { section, cards } of shelves) {
     let visible = 0;
-    for (const { card, text } of cards) {
-      card.hidden = !terms.every(term => text.includes(term));
+    for (const { card, text, kinds } of cards) {
+      card.hidden = !terms.every(term => text.includes(term)) || Boolean(type && !kinds.includes(type));
       if (!card.hidden) visible += 1;
     }
     section.hidden = !visible;
     matches += visible;
   }
-  featured.hidden = Boolean(query);
-  setStatus(searchStatus, query ? `${matches} ${matches === 1 ? 'experiment' : 'experiments'} found.` : '');
-});
+  featured.hidden = Boolean(query || type);
+  setStatus(searchStatus, query || type ? `${matches} ${matches === 1 ? 'experiment' : 'experiments'} found.` : '');
+}
+search.addEventListener('input', filterCatalog);
+kind.addEventListener('change', filterCatalog);
 
 window.addEventListener('hashchange', () => {
   const target = linkedExperiment();
@@ -1126,4 +1157,33 @@ document.addEventListener('keydown', event => {
   if (!menu) return;
   menu.open = false;
   menu.querySelector('summary').focus();
+});
+
+// Keyboard shortcuts. Cmd/Ctrl+Enter runs the form you are typing in. Outside a field,
+// "/" jumps to search and "[" or "]" steps through the catalog in shelf order.
+const shelfOrder = [...new Set([...document.querySelectorAll('[data-catalog-shelf] a')].map(link => link.hash))];
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.isComposing) return;
+  const typing = event.target.closest?.('input, textarea, select, [contenteditable]');
+  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+    const form = event.target.closest?.('[data-experiment] form');
+    const run = form && [...form.querySelectorAll('button[type="submit"]')].find(button => !button.hidden && !button.disabled);
+    if (!run) return;
+    event.preventDefault();
+    form.requestSubmit(run);
+    return;
+  }
+  if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === '/') {
+    event.preventDefault();
+    search.focus();
+    search.select();
+  } else if (event.key === '[' || event.key === ']') {
+    const at = shelfOrder.indexOf(window.location.hash);
+    // From an unknown spot, "]" starts at the first experiment and "[" at the last.
+    const next = shelfOrder.at(at < 0 ? (event.key === ']' ? 0 : -1) : (at + (event.key === ']' ? 1 : -1)) % shelfOrder.length);
+    if (!next) return;
+    event.preventDefault();
+    window.location.hash = next;
+  }
 });
