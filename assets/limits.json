@@ -2,6 +2,7 @@
   "promptChars": 48000,
   "inputChars": 48000,
   "requestBytes": 65536,
+  "callSeconds": 120,
   "completionTokens": 48000,
   "reasoningTokens": 24000,
   "reasoningCompletionTokens": 48000,

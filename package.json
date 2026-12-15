@@ -7,6 +7,8 @@
   },
   "scripts": {
     "start": "python3 scripts/playground.py",
+    "open": "python3 scripts/playground.py --open",
+    "dev": "python3 scripts/playground.py --open --watch",
     "check": "sh scripts/check.sh"
   },
   "dependencies": {

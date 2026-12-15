@@ -1,3 +1,5 @@
+import limits from '../limits.json' with { type: 'json' };
+
 export const receipts = new WeakMap();
 // Control-flow abort reasons. Recovery compares by identity, so the wording can change freely;
 // toString keeps them readable wherever a status or run record shows the abort reason.
@@ -11,7 +13,7 @@ export const keyClearedReason = new StopReason('Run canceled because the key was
 
 export async function withCallDeadline(controller, task, reason = timeoutReason) {
   controller.signal.throwIfAborted();
-  const timer = setTimeout(() => controller.abort(reason), 60_000);
+  const timer = setTimeout(() => controller.abort(reason), limits.callSeconds * 1000);
   try {
     return await task();
   } finally {
@@ -131,6 +133,8 @@ export function setRunActivity(experiment, state) {
   status.hidden = !activity.size;
   // One hook for every workbench: cost display and the local run log listen for this.
   const run = latestRuns.get(experiment);
+  // A run can stop before any call (canceled while loading, refused locally); listeners waiting on it still need to know.
+  if (settling) experiment.dispatchEvent(new Event('run-idle'));
   if (settling && run?.attempts.length) {
     experiment.dispatchEvent(new CustomEvent('run-settled', { detail: { run, state: state ?? 'finished' } }));
   }

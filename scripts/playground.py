@@ -2,6 +2,7 @@
 """Build and serve Adiosbox on loopback with a server-side OpenRouter key."""
 
 from datetime import date
+import hashlib
 import http.client
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -14,13 +15,20 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from urllib.parse import parse_qs, quote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 # Shared with the browser modules and Hugo templates.
 LIMITS = json.loads((ROOT / "assets/limits.json").read_text(encoding="utf-8"))
 HOST = "127.0.0.1"
-PORT = 1313
+# Another port is another browser origin with its own storage; saved cases come back from the disk copy.
+PORT = os.environ.get("ADIOSBOX_PORT") or "1313"
+PORT = int(PORT) if PORT.isdigit() else 0
+if not 1024 <= PORT <= 65535:
+    raise SystemExit("ADIOSBOX_PORT must be a port number from 1024 to 65535.")
+# The browser gives each call callSeconds; the launcher stops a little sooner so its own clear error arrives first.
+CALL_SECONDS = LIMITS["callSeconds"] - 5
 ADDRESS = f"{HOST}:{PORT}"
 LOCALHOST_ALIAS = f"localhost:{PORT}"
 ORIGIN = f"http://{ADDRESS}"
@@ -41,10 +49,18 @@ MAX_CASES = 10 * 1024 * 1024
 # the body is read into memory, so stream it to disk if runs ever outgrow this.
 MAX_RUN = 32 * 1024 * 1024
 HISTORY_LIMIT = 500
+# The run log panel lists every experiment; it says so when older runs are left out.
+ALL_HISTORY_LIMIT = 5000
+MARKER_DAYS = 30
+BACKUPS_KEPT = 30
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*", re.ASCII)
 RUN_ID = re.compile(r"[a-f0-9-]{36}", re.ASCII)
 KEY_TEXT = re.compile(r"sk-or-v1-[A-Za-z0-9_-]{16,}")
 STORE_LOCK = threading.Lock()
+
+
+class Conflict(Exception):
+    """cases.json changed since this browser last read it."""
 
 
 def caps_reasoning(model, payload):
@@ -116,16 +132,32 @@ def completion_request(payload):
     return cleaned
 
 
-def complete(api_key, payload):
-    """Return the status and OpenRouter's body, or None when no body arrived."""
-    connection = http.client.HTTPSConnection("openrouter.ai", timeout=50)
+def complete(api_key, payload, seconds=None):
+    """Return the status and OpenRouter's body, or None when no body arrived.
+    The deadline covers the whole call, not each socket wait, so a slow trickle cannot outlast the browser."""
+    deadline = time.monotonic() + (seconds or CALL_SECONDS)
+    connection = http.client.HTTPSConnection("openrouter.ai", timeout=seconds or CALL_SECONDS)
     try:
         connection.request(
             "POST", "/api/v1/chat/completions", body=json.dumps(payload).encode(),
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
         )
+        # getresponse() may hand the socket to the response and clear connection.sock, so keep it now.
+        sock = connection.sock
         response = connection.getresponse()
-        body = response.read(MAX_RESPONSE + 1)
+        chunks, size = [], 0
+        # The response closes itself once the whole body is read; stop there, before touching the socket again.
+        while size <= MAX_RESPONSE and not response.isclosed():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            sock.settimeout(remaining)
+            chunk = response.read1(64 * 1024)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            size += len(chunk)
+        body = b"".join(chunks)
         if len(body) > MAX_RESPONSE:
             return 502, None
         status = response.status
@@ -144,49 +176,106 @@ def refuse_secrets(text, api_key):
         raise ValueError
 
 
+def private_dir(path):
+    """Create a folder readable only by this user. mkdir's mode is ignored for folders that exist."""
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+
+
 def write_private(path, text):
     """Write a whole file atomically and readable only by this user."""
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    temporary = path.with_name(path.name + ".tmp")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as file:
-        file.write(text)
-        file.flush()
-        os.fsync(file.fileno())
-    os.replace(temporary, path)
+    private_dir(path.parent)
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+            file.write(text)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
 
 
 def append_private(path, line):
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-    with os.fdopen(descriptor, "a", encoding="utf-8") as file:
-        file.write(line + "\n")
+    private_dir(path.parent)
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(descriptor, "a+b") as file:
+        # A launcher stopped mid-write leaves a line without its newline; end it so the next run stays readable.
+        file.seek(0, os.SEEK_END)
+        if file.tell():
+            file.seek(-1, os.SEEK_END)
+            if file.read(1) != b"\n":
+                file.write(b"\n")
+        file.write((line + "\n").encode("utf-8"))
+
+
+def cases_revision(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "none"
 
 
 def load_cases(data_dir):
     path = data_dir / "cases.json"
     if not path.is_file():
-        return {"format": "adiosbox-cases", "schemaVersion": 1, "cases": [], "draft": None}
-    return json.loads(path.read_text(encoding="utf-8"))
+        return {"format": "adiosbox-cases", "schemaVersion": 1, "cases": [], "draft": None, "revision": "none"}
+    with STORE_LOCK:
+        text = path.read_bytes()
+    try:
+        value = json.loads(text)
+    except ValueError:
+        raise OSError(f"{path} is unreadable. Restore a copy from {data_dir / 'backups'}.") from None
+    if not isinstance(value, dict):
+        raise OSError(f"{path} is unreadable. Restore a copy from {data_dir / 'backups'}.")
+    value["revision"] = hashlib.sha256(text).hexdigest()
+    return value
 
 
-def save_cases(data_dir, payload, api_key, today=None):
-    """Replace the disk copy of the case library. The first write each day keeps the old copy in backups/."""
+def save_cases(data_dir, payload, api_key, today=None, revision=None):
+    """Replace the disk copy of the case library and return its new revision.
+    With a revision, refuse to overwrite a file another browser changed since (Conflict).
+    The first write each day keeps the old copy in backups/; the newest BACKUPS_KEPT are kept."""
     if (not isinstance(payload, dict) or payload.get("format") != "adiosbox-cases" or
             payload.get("schemaVersion") != 1 or not isinstance(payload.get("cases"), list) or
             not all(isinstance(case, dict) for case in payload["cases"]) or
-            not (payload.get("draft") is None or isinstance(payload["draft"], dict))):
+            not (payload.get("draft") is None or isinstance(payload["draft"], dict)) or
+            not valid_markers(payload.get("deleted", []))):
         raise ValueError
-    text = json.dumps({key: payload.get(key) for key in ("format", "schemaVersion", "cases", "draft")},
-                      ensure_ascii=False, indent=2)
-    refuse_secrets(text, api_key)
     current = data_dir / "cases.json"
     snapshot = data_dir / "backups" / f"cases-{today or date.today().isoformat()}.json"
     with STORE_LOCK:
+        if revision is not None and revision != cases_revision(current):
+            raise Conflict
+        # deleted: {id, deletedAt} markers the browsers share. Merged with the file's, so a browser
+        # that lost its own (full storage, an old tab) cannot bring a deleted case back.
+        try:
+            kept = json.loads(current.read_bytes()).get("deleted") if current.is_file() else []
+        except (ValueError, AttributeError):
+            kept = []
+        markers = merge_markers(kept if valid_markers(kept) else [], payload.get("deleted", []))
+        text = json.dumps({**{key: payload.get(key) for key in ("format", "schemaVersion", "cases", "draft")},
+                           "deleted": markers}, ensure_ascii=False, indent=2)
+        refuse_secrets(text, api_key)
         if current.is_file() and not snapshot.exists():
-            snapshot.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            shutil.copy2(current, snapshot)
+            write_private(snapshot, current.read_text(encoding="utf-8"))
+            for old in sorted(snapshot.parent.glob("cases-*.json"))[:-BACKUPS_KEPT]:
+                old.unlink(missing_ok=True)
         write_private(current, text)
+        return cases_revision(current)
+
+
+def valid_markers(markers):
+    return (isinstance(markers, list) and len(markers) <= 5000 and all(
+        isinstance(marker, dict) and isinstance(marker.get("id"), str) and RUN_ID.fullmatch(marker["id"]) and
+        type(marker.get("deletedAt")) is int for marker in markers))
+
+
+def merge_markers(*lists):
+    """Newest marker per case id, younger than MARKER_DAYS (mirrors mergeMarkers in cases.js)."""
+    cutoff = (time.time() - MARKER_DAYS * 86400) * 1000
+    newest = {}
+    for marker in (marker for markers in lists for marker in markers):
+        if marker["deletedAt"] >= cutoff and marker["deletedAt"] > newest.get(marker["id"], -1):
+            newest[marker["id"]] = marker["deletedAt"]
+    return [{"id": key, "deletedAt": value} for key, value in newest.items()]
 
 
 def log_run(data_dir, payload, api_key, month=None):
@@ -206,10 +295,10 @@ def log_run(data_dir, payload, api_key, month=None):
         append_private(runs / "index.jsonl", index_line)
 
 
-def run_history(data_dir, experiment):
-    """The latest summary of each logged run of one experiment, oldest first."""
+def run_history(data_dir, experiment=""):
+    """The latest summary of each logged run, oldest first: one experiment's, or every experiment's when empty."""
     path = data_dir / "runs" / "index.jsonl"
-    if not SLUG.fullmatch(experiment):
+    if experiment and not SLUG.fullmatch(experiment):
         raise ValueError
     latest = {}
     if path.is_file():
@@ -218,10 +307,32 @@ def run_history(data_dir, experiment):
                 summary = json.loads(line)
             except ValueError:
                 continue  # A torn last line from a crash should not hide the rest.
-            if isinstance(summary, dict) and summary.get("experiment") == experiment:
+            if isinstance(summary, dict) and (not experiment or summary.get("experiment") == experiment):
                 latest.pop(summary.get("runId"), None)
                 latest[summary.get("runId")] = summary
-    return list(latest.values())[-HISTORY_LIMIT:]
+    # One extra beyond the panel's limit tells the caller whether older runs were left out.
+    return list(latest.values())[-(HISTORY_LIMIT if experiment else ALL_HISTORY_LIMIT + 1):]
+
+
+def run_outputs(data_dir, run_id):
+    """The latest logged outputs of one run, newest month first; None when the log has no such run."""
+    if not RUN_ID.fullmatch(run_id):
+        raise ValueError
+    # ponytail: linear scan of the monthly files; index byte offsets if the log reaches hundreds of MB.
+    for path in sorted((data_dir / "runs").glob("[0-9][0-9][0-9][0-9]-[0-9][0-9].jsonl"), reverse=True):
+        found = None
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if run_id not in line:
+                continue
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if entry.get("summary", {}).get("runId") == run_id:
+                found = entry.get("outputs") if isinstance(entry.get("outputs"), list) else []
+        if found is not None:
+            return found
+    return None
 
 
 class PlaygroundHandler(SimpleHTTPRequestHandler):
@@ -234,6 +345,15 @@ class PlaygroundHandler(SimpleHTTPRequestHandler):
 
     def log_message(self, format, *args):
         pass
+
+    def end_headers(self):
+        self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        # Revalidate every load (a 304 locally), so a rebuilt or restarted site never shows a stale page.
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
 
     def list_directory(self, path):
         self.send_error(404)
@@ -283,7 +403,6 @@ class PlaygroundHandler(SimpleHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
 
@@ -311,18 +430,32 @@ class PlaygroundHandler(SimpleHTTPRequestHandler):
             if route == ("GET", "/api/store/cases"):
                 self.send_json(200, load_cases(self.data_dir))
             elif route == ("PUT", "/api/store/cases"):
-                save_cases(self.data_dir, payload, self.api_key)
-                self.send_json(200, {"saved": True})
+                revision = payload.get("revision") if isinstance(payload, dict) else None
+                if revision is not None and not isinstance(revision, str):
+                    raise ValueError
+                self.send_json(200, {"saved": True, "revision": save_cases(self.data_dir, payload, self.api_key, revision=revision)})
             elif route == ("POST", "/api/store/runs"):
                 log_run(self.data_dir, payload, self.api_key)
                 self.send_json(200, {"logged": True})
+            elif "run" in parse_qs(url.query):
+                outputs = run_outputs(self.data_dir, parse_qs(url.query)["run"][0])
+                if outputs is None:
+                    self.send_json(404, {"error": "That run is not in the run log."})
+                else:
+                    self.send_json(200, {"outputs": outputs})
             else:
                 experiment = parse_qs(url.query).get("experiment", [""])[0]
-                self.send_json(200, {"runs": run_history(self.data_dir, experiment)})
+                runs = run_history(self.data_dir, experiment)
+                truncated = not experiment and len(runs) > ALL_HISTORY_LIMIT
+                self.send_json(200, {"runs": runs[1:] if truncated else runs, "truncated": truncated})
+        except Conflict:
+            self.send_json(409, {"error": "Another browser changed the disk copy. Reloading it first."})
         except ValueError:
             self.send_error(400)
-        except OSError:
-            self.send_error(507, "The launcher could not read or write its data folder.")
+        except OSError as error:
+            # The browser shows this text, so say which file and what to do.
+            self.send_json(507, {"error": str(error) if "unreadable" in str(error) else
+                                 f"The launcher could not read or write {self.data_dir}. Check that folder's permissions."})
 
     def do_GET(self):
         if self.path.startswith("/api/"):
@@ -357,7 +490,6 @@ class PlaygroundHandler(SimpleHTTPRequestHandler):
             self.send_header("X-Adiosbox-Trace", "1")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
@@ -377,30 +509,68 @@ def completion_trace(payload, body, api_key):
     }).encode()
 
 
-def main():
+def main(argv=sys.argv[1:]):
+    open_browser = "--open" in argv
+    watch = "--watch" in argv
+    watcher = None
     try:
+        if unknown := [arg for arg in argv if arg not in ("--open", "--watch")]:
+            raise ValueError(f"Unknown option {unknown[0]}. Use: npm start [-- --open] [-- --watch]")
         if not (ROOT / "node_modules/@langchain/langgraph/package.json").is_file():
             raise ValueError("Install LangGraph once with: npm ci --ignore-scripts")
+        if not shutil.which("hugo"):
+            raise ValueError("Hugo is not installed. Install it (macOS: brew install hugo), then run npm start again.")
         api_key = load_key(ROOT / ".env")
+        private_dir(DATA_DIR)
+        os.chmod(DATA_DIR, 0o700)
         build_env = {name: value for name, value in os.environ.items() if name != "OPENROUTER_API_KEY"}
         with tempfile.TemporaryDirectory(prefix="adiosbox-") as site:
-            subprocess.run(
-                ["hugo", "--panicOnWarning", "--environment", "local",
-                 "--baseURL", f"{ORIGIN}/", "--destination", site],
-                cwd=ROOT, env=build_env, check=True, stdout=subprocess.DEVNULL,
-            )
+            # Claim the port before the build, so a busy port fails in a second, not after it.
             handler = partial(PlaygroundHandler, directory=site, api_key=api_key)
-            with ThreadingHTTPServer((HOST, PORT), handler) as server:
-                print(f"Adiosbox is ready at {ORIGIN}/. Saved cases and runs go to {DATA_DIR}. "
-                      "Press Ctrl+C to stop.", flush=True)
-                server.serve_forever()
+            try:
+                server = ThreadingHTTPServer((HOST, PORT), handler)
+            except OSError as error:
+                raise OSError(f"Port {PORT} is busy ({error.strerror}). Stop the other launcher or hugo server "
+                              f"(find it with: lsof -iTCP:{PORT} -sTCP:LISTEN), then try again.") from None
+            with server:
+                print("Building the site…", flush=True)
+                build = ["hugo", "--environment", "local", "--baseURL", f"{ORIGIN}/", "--destination", site]
+                subprocess.run([*build, "--panicOnWarning"], cwd=ROOT, env=build_env, check=True, stdout=subprocess.DEVNULL)
+                if watch:
+                    # Hugo rebuilds into the same folder on every save; build errors print here and the last good site stays up.
+                    watcher = subprocess.Popen([*build, "--watch", "--logLevel", "error"], cwd=ROOT, env=build_env,
+                                               stdout=subprocess.DEVNULL)
+                try:
+                    print(f"Adiosbox is ready at {ORIGIN}/#experiments. Saved cases and runs go to {DATA_DIR}. "
+                          f"{'Edits rebuild the site; reload the page to see them. ' if watch else ''}"
+                          "Press Ctrl+C to stop.", flush=True)
+                    if open_browser:
+                        import webbrowser
+                        webbrowser.open(f"{ORIGIN}/#experiments")
+                    server.serve_forever()
+                finally:
+                    # Stop Hugo before the temporary site folder is removed under it.
+                    if watcher:
+                        watcher.terminate()
+                        try:
+                            watcher.wait(timeout=10)
+                        except subprocess.TimeoutExpired:
+                            watcher.kill()
+                            watcher.wait()
     except KeyboardInterrupt:
         return 0
-    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+    except subprocess.CalledProcessError:
+        print("Adiosbox could not start: the Hugo build failed (its errors are above).", file=sys.stderr)
+        return 1
+    except (ValueError, OSError) as error:
         print(f"Adiosbox could not start: {error}", file=sys.stderr)
         return 1
     return 0
 
 
 if __name__ == "__main__":
+    import signal
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), signal.default_int_handler)
     raise SystemExit(main())
