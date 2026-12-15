@@ -13,10 +13,14 @@ export function cleanProgress(value) {
     if (!state || !['', 'A', 'B', 'C', 'D', 'E'].includes(state.choice)) invalid();
     const extra = {};
     if (state.checkpoint) {
-      const { input, content, model, node, edits } = state.checkpoint;
+      const { input, content, model, node, edits, roles } = state.checkpoint;
       if (!['prepare','profile','plan'].includes(node) || !Array.isArray(edits) || edits.length > 6) invalid();
+      // roles: the model requested for each graph role, so a resume can refuse a changed selection.
+      if (roles !== undefined && (!Array.isArray(roles) || roles.length > 12 ||
+          roles.some(pair => !Array.isArray(pair) || pair.length !== 2))) invalid();
       extra.checkpoint = { input: text(input, 3000), content: text(content), model: text(model, 300),
-        node, edits: edits.map(edit => text(edit, 4000)) };
+        node, edits: edits.map(edit => text(edit, 4000)),
+        ...(roles ? { roles: roles.map(([role, id]) => [text(role, 60), text(id, 300)]) } : {}) };
     }
     if (state.pair) {
       if (!Array.isArray(state.pair) || state.pair.length !== 2) invalid();

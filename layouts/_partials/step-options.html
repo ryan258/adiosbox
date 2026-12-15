@@ -1,5 +1,6 @@
 <details class="more step-more">
-  <summary>More<span class="visually-hidden"> for this step</span></summary>
+  {{/* The hidden step title gives each More menu its own spoken name (Voice Control, screen readers). */}}
+  <summary>More<span class="visually-hidden" data-step-name> for {{ with .title }}“{{ . }}”{{ else }}this step{{ end }}</span></summary>
   <div class="more-panel">
     <button type="button" class="text-button" data-handoff>Use this step in another experiment</button>
     {{ partial "export-actions.html" (dict "scope" "output" "label" "this step") }}

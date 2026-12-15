@@ -161,7 +161,7 @@
         <li data-handoff-output>
           <h4 data-handoff-title>{{ .title }}</h4>
           <div class="result" data-handoff-text>{{ .text }}</div>
-          {{ partial "step-options.html" . }}
+          {{ partial "step-options.html" (dict "title" .title) }}
         </li>
         {{ end }}
       </ol>

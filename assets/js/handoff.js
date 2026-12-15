@@ -132,7 +132,11 @@ export function appendRunRecord(trace, title, content, model = '', kind, receipt
   if (receipt) receipts.set(text, receipt);
   entry.append(text);
   const options = document.getElementById('step-options');
-  if (options) entry.append(options.content.cloneNode(true));
+  if (options) {
+    entry.append(options.content.cloneNode(true));
+    const name = entry.querySelector('[data-step-name]');
+    if (name) name.textContent = ` for “${title}”`;
+  }
   trace.append(entry);
   // Render once attached, so the layout knows this text is a run-record step.
   renderResult(text, content);

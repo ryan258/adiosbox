@@ -8,7 +8,7 @@
 {{- $nodeOrder := slice -}}
 {{- with index $contract $graph.mode }}{{ range after 1 . }}{{ if index $graph.nodes . }}{{ $nodeOrder = $nodeOrder | append . }}{{ end }}{{ end }}{{ end -}}
 {{- range $key, $_ := $graph.nodes }}{{ if not (in $nodeOrder $key) }}{{ $nodeOrder = $nodeOrder | append $key }}{{ end }}{{ end -}}
-<section data-experiment data-graph data-base-calls="{{ .maxRequests }}" data-case-revision="{{ sha256 (jsonify .) }}" id="{{ .slug }}" class="experiment" tabindex="-1" aria-labelledby="{{ .slug }}-experiment-title">
+<section data-experiment data-graph data-graph-mode="{{ .graph.mode }}" data-base-calls="{{ .maxRequests }}" data-case-revision="{{ sha256 (jsonify .) }}" id="{{ .slug }}" class="experiment" tabindex="-1" aria-labelledby="{{ .slug }}-experiment-title">
   <header class="experiment-header">
     <div>
       <h2 id="{{ .slug }}-experiment-title">{{ .title }}</h2>
@@ -121,7 +121,7 @@
         <li data-handoff-output>
           <h4 data-handoff-title>{{ .title }}</h4>
           <div class="result" data-handoff-text>{{ .text }}</div>
-          {{ partial "step-options.html" . }}
+          {{ partial "step-options.html" (dict "title" .title) }}
         </li>
         {{ end }}
       </ol>

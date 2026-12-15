@@ -341,6 +341,8 @@ export function renderResult(element, text) {
   if (!element.dataset.source) return;
   const details = el('details', 'raw-result');
   const summary = el('summary', '', 'Raw text');
+  const owner = element.closest('[data-handoff-output]')?.querySelector('[data-handoff-title]')?.textContent.trim();
+  if (owner) summary.append(el('span', 'visually-hidden', ` of “${owner}”`));
   const raw = el('pre', '', element.dataset.source);
   raw.tabIndex = 0;
   details.append(summary, raw);

@@ -124,6 +124,16 @@ function renderMarkdown(title, note, entries, timestamp) {
   return blocks.join('\n\n') + '\n';
 }
 
+// The current inputs, prompts, and cost line, labeled the way the workbench labels them.
+function setupEntries(experiment) {
+  const fields = [...experiment.querySelectorAll('[data-part="notes"], [data-part="minutes"], [data-part^="instructions"], [data-case-field]')]
+    .filter(field => !field.closest('template') && String(field.value).trim());
+  const cost = experiment.querySelector('[data-part="run-cost"]:not([hidden])')?.textContent.trim();
+  const text = fields.map(field => `${field.labels?.[0]?.textContent.trim() || field.dataset.caseField || field.dataset.part}\n${field.value.trim()}`);
+  if (cost) text.push(`Cost\n${cost}`);
+  return text.length ? [{ title: 'Setup', text: text.join('\n\n'), state: 'record' }] : [];
+}
+
 globalThis.document?.addEventListener('click', event => {
   const button = event.target.closest('[data-export-format]');
   if (!button) return;
@@ -141,6 +151,8 @@ globalThis.document?.addEventListener('click', event => {
     });
   }
   status.textContent = '';
+  // A run export should reproduce on its own: say what went in, not only what came out.
+  if (available.length && controls.dataset.exportScope !== 'output') available.unshift(...setupEntries(experiment));
   if (!available.length) {
     status.textContent = controls.dataset.exportScope === 'run'
       ? 'No live run yet. Run this experiment with your key to create a run record.'

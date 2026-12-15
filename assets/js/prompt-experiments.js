@@ -340,14 +340,30 @@ export function summarizeRepeats(runs) {
     return [label, { pass: found.filter(check => check.pass === true).length, runs: found.length,
       unscored: found.filter(check => check.pass === null).length }];
   }))]));
-  const cell = ({ pass, runs: total, unscored }) => total ? `${pass}/${total}${unscored ? ` (${unscored} unscored)` : ''}` : '—';
+  const cell = ({ pass, runs: total, unscored }) => {
+    if (!total) return '—';
+    const notes = [total > 1 && passRange(pass, total), unscored && `${unscored} unscored`].filter(Boolean);
+    return `${pass}/${total}${notes.length ? ` (${notes.join(', ')})` : ''}`;
+  };
   const escape = text => text.replace(/[|\\]/g, '\\$&');
-  const markdown = [
+  const table = [
     `| Model | ${labels.map(escape).join(' | ')} |`,
     `|---|${labels.map(() => '---:').join('|')}|`,
     ...models.map(model => `| ${escape(model)} | ${labels.map(label => cell(rates[model][label])).join(' | ')} |`),
   ].join('\n');
+  const ranged = runs.length > 1 && Object.values(rates).some(row => Object.values(row).some(({ runs: total }) => total > 1));
+  const markdown = ranged ? `${table}\n\nRanges are 95% Wilson intervals: the true pass rate these runs cannot rule out. Unscored runs count as misses. Add runs to narrow them.` : table;
   return { rates, markdown };
+}
+
+// 95% Wilson score interval as whole percents, e.g. 5 of 5 → "57–100%". Small samples stay honest.
+export function passRange(pass, total) {
+  const z = 1.96;
+  const rate = pass / total;
+  const scale = 1 + z * z / total;
+  const center = (rate + z * z / (2 * total)) / scale;
+  const half = z * Math.sqrt(rate * (1 - rate) / total + z * z / (4 * total * total)) / scale;
+  return `${Math.round(Math.max(0, center - half) * 100)}–${Math.round(Math.min(1, center + half) * 100)}%`;
 }
 
 // Canary history rows from run-log summaries, newest first: one row per model run.
