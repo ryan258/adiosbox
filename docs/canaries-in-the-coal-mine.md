@@ -24,7 +24,7 @@ Use the follow-up to measure mistakes, review time, and the cases that still nee
 
 ## How to run one
 
-1. **Pick a specific model ID.** Missing model identity, model or reported provider changes, and incomplete replies make the run inconclusive. The answer count remains visible.
+1. **Pick a specific model ID and temperature.** Missing model identity, model or reported provider changes, and incomplete replies make the run inconclusive. The answer count remains visible. Set **Temperature** under **Your setup** (0–2) when comparing across models or dates so you are not comparing different provider defaults; every run records the value sent.
 2. **Run every case on the canary.** The cases differ on purpose. **Say unknown** includes an answerable case so that a model that always abstains can't trip it.
 3. **Download the run record** before leaving. The download carries the grader revision, case ID, requested and reported model details, and attempts.
 4. **Log the result.** The local launcher logs every run to `runs/` in your Adiosbox data folder, and the canary's **Run history** panel lists them newest first: when, model, run number, case, verdict, and passes out of three. Use **Repeat and compare models** to run a new model next to the one you last trusted in a single pass. Copy anything worth keeping long term into the table at the end of this file, with the model and provider and revisions.

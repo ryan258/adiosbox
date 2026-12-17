@@ -21,6 +21,7 @@ Imagine a science fair. Every table has one experiment, a card that explains it,
 | Word | What it means |
 |---|---|
 | **Model** | The AI brain that writes the answer. Some are free, some cost a little. |
+| **Temperature** | How steady or creative the brain's answers are (0 to 2). Empty uses each provider's default; 0 makes repeats nearly match. |
 | **OpenRouter** | The shop that lets you talk to many AI brains with one key. |
 | **Key** | Your secret ticket for OpenRouter. On a hosted copy, Adiosbox keeps it on the page and forgets it when you reload. The local launcher reads it from your `.env` file instead. |
 | **Prompt** | The instructions the brain gets. Open **Peek at the prompt** to read or change them. |

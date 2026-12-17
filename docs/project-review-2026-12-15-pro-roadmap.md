@@ -225,8 +225,22 @@ The tiers below are ordered by leverage. Build them after the use burst confirms
      - B9 adds `beginSideRun` to `run-state.js` so **Challenge this answer** counts toward session cost and the run log without overwriting the workbench's latest run.
      - O2: `build-pages.sh` runs `sh scripts/check.sh` before building (not yet run on Cloudflare).
      - Not yet verified live in a launcher: B9, B10, B11, B12, and B16.
+   - **Verified live 2026-12-15 (night)** against a launcher with OpenRouter stubbed out: B9 (**Challenge this answer** logs a "second opinion" run), B10 (a draft on disk stays out of a browser that switched recovery off), B11 (after a rerun, **Save** offers a new case), B12 (**Stop after this case** survives a case-picker change and stops), and B16 (**View** starts with `aria-expanded="false"`).
+   - **Night polish, 2026-12-15** (`npm run check` passes 62/62):
+     - X1: a **Temperature** field under **Your setup**. Empty keeps each provider's default; 0–2 is sent with every call, allowed by the launcher (booleans and strings refused), and recorded per call. The run log (column and CSV), each rerun-report case, and the pass-rate table print the values the calls actually sent, so editing the field mid-run or afterward cannot mislabel a run. Text a number field cannot parse (`abc`, `0,5`) is refused instead of silently meaning "default". On a provider-pinned workbench, a "no matching endpoint" error says to clear Temperature if that provider takes none. Verified in a browser: temperature 0 reached the request and all four logged runs.
+     - X2: the launcher refuses calls past `ADIOSBOX_DAILY_CALLS` a day (default 500, 0 turns it off) with a 429 and its own message, and nothing reaches OpenRouter. The browser shows that message and does not retry. Verified: the fourth call under a guard of 3 was refused. A refused call is not counted in the run's calls.
+     - X12: launcher calls send `X-Title: Adiosbox`.
+     - B17: `run_outputs` skips log lines whose entry or summary is not an object (tested).
+     - X10: a dark theme from `prefers-color-scheme`. Every hardcoded color is now a variable; the dark palette's lowest text-contrast pair is 4.77:1 (checked by script against the same pairs as the light theme). Screen-checked: setup, run log, verdict badges.
+     - X11: the **Keys:** hint hides on touch screens.
+     - X14 (part): one `downloadText` helper replaces four copies. Download names use the local date (the rerun report said tomorrow's date on a US evening). Case exports are now named `adiosbox-cases-YYYY-MM-DD.json`. A stopped rerun's status starts with "Stopped."
+     - X15: a test fails when a bold label in the Manual no longer appears on the local page or in the browser code (sentence emphasis, `A → B` paths, and key names are skipped).
+     - X9 & docs: Temperature, the daily guard (with a troubleshooting row), the dark theme, and the `ab` shell alias in the Manual and README (plus ELI5 and the canaries guide).
+     - An independent review of this batch found four issues (unparseable temperature, reports reading the field instead of the run, refused calls counted, pinned-provider failures); all four are fixed above.
+     - E17 check: all three model IDs pinned in `limits.json` and `can-the-graph-read-the-reply.yaml` are still listed by OpenRouter on 2026-12-15.
+     - **Not done:** X4 (cost estimate). With the 48,000-token reply allowance, an honest ceiling is 30–50× a typical run, and a "typical fill" figure would be invented. The daily guard and the after-run cost cover the risk until Burst B shows paid-model use. The `store.js` `runOutputs` rename (X14) waits for GitNexus `rename`.
 3. **Burst B, use it (1 week, no new features):** 10 real cases, 2–3 models, rerun once. Keep a friction list.
-4. **Burst C, trust the numbers:** X1 (temperature), X4 (cost estimate), X2 (spend guard), then E1 (streaming) if waiting on long replies hurt in Burst B.
+4. **Burst C, trust the numbers:** X4 (cost estimate), then E1 (streaming) if waiting on long replies hurt in Burst B. (X1 temperature and X2 daily spend guard are done.)
 5. **Burst D, your data:** X6 (import a case set) and X7 (compare runs), only if Burst B showed you want your own cases at scale.
 6. **Ongoing, while touching each area:** X17 doc consolidation (cut first), X18–X20 content, E10/E11 architecture.
 

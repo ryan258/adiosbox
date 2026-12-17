@@ -28,9 +28,15 @@ Put your key on the `OPENROUTER_API_KEY=` line in `.env`, then start the playgro
 npm start
 ```
 
+For a one-word start from any folder, add this line to `~/.zshrc` and open a new terminal; then `ab` starts the launcher with rebuild-on-save and opens the browser:
+
+```sh
+alias ab='npm --prefix ~/Documents/ChatGPT/adiosbox.com run dev'
+```
+
 `npm start` runs `python3 scripts/playground.py`. `npm run open` does the same and opens the browser once the site is ready. `npm run dev` also rebuilds the site whenever you save an experiment, layout, or script (reload the page to see it); build errors print in the terminal and the last good site stays up.
 
-Open [the local playground](http://127.0.0.1:1313/#experiments), pick a model, and run an example. The launcher redirects `localhost:1313` to `127.0.0.1:1313`. It reads the key once, so restart it after editing `.env`. Without `npm run dev` it builds only on startup, so restart it after editing the site too. Press Ctrl+C to stop. The launcher listens only on loopback and sends the key to OpenRouter from the local Python process. Keep `.env` private. Git ignores it and Hugo publishes only generated site files.
+Open [the local playground](http://127.0.0.1:1313/#experiments), pick a model, and run an example. The launcher redirects `localhost:1313` to `127.0.0.1:1313`. It reads the key once, so restart it after editing `.env`. Without `npm run dev` it builds only on startup, so restart it after editing the site too. Press Ctrl+C to stop. The launcher listens only on loopback and sends the key to OpenRouter from the local Python process. It stops at 500 calls a day as a guard against runaway loops (`ADIOSBOX_DAILY_CALLS` changes it; `0` turns it off), and a credit limit on the key at OpenRouter is the real spending cap. Keep `.env` private. Git ignores it and Hugo publishes only generated site files.
 
 For the public visitor preview, use `hugo server --disableLiveReload` and open [the visitor preview](http://localhost:1313/#experiments). Hugo rebuilds after edits. Refresh the page to see them. Stop the local launcher first so the port is free. Hugo validates the catalog from [data/experiments](data/experiments) at build time. Each experiment's unique `slug` is its share-link anchor. Run `npm run check` for strict local and staging builds in temporary folders, rendered fixture and canary-key checks, and tests. Manual staging runs the same gate against the artifact it uploads. The test suite uses Python 3 for the launcher request contract and rendered HTML checks.
 
@@ -64,7 +70,7 @@ The comparison lab covers fork repair, evidence tracing, blind model ratings, pa
 
 ## Prompting techniques
 
-Five lab workbenches test one prompting technique each: boundary examples, fact placement, dependency-first scheduling, a three-vote ballot, and schema-enforced JSON. Each has several sample cases and shows its full prompt under **Peek at the prompt**. Code grades every reply against an answer key you can edit. A blank model field uses the main model. For a controlled comparison, choose one specific model so every call goes to the same model. Open **Repeat and compare models** to repeat a case up to 10 times across added model IDs (capped at 90 base calls) and see a **Pass rates** table with a 95% range per cell (5 of 5 passes still only rules out rates below 57%).
+Five lab workbenches test one prompting technique each: boundary examples, fact placement, dependency-first scheduling, a three-vote ballot, and schema-enforced JSON. Each has several sample cases and shows its full prompt under **Peek at the prompt**. Code grades every reply against an answer key you can edit. A blank model field uses the main model. For a controlled comparison, choose one specific model and set **Temperature** under **Your setup** (0–2) so every call uses the same model and sampling setting. Open **Repeat and compare models** to repeat a case up to 10 times across added model IDs (capped at 90 base calls) and see a **Pass rates** table with a 95% range per cell (5 of 5 passes still only rules out rates below 57%).
 
 ## Call trace
 
