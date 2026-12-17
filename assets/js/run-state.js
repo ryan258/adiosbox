@@ -77,9 +77,9 @@ export function publicRunRecord(run) {
   };
 }
 
-export function recordAttempt(signal, { step, modelId, request, visibility }) {
+export function recordAttempt(signal, { step, modelId, temperature = null, request, visibility }) {
   const run = runsBySignal.get(signal);
-  const attempt = { number: (run?.attempts.length ?? 0) + 1, step, requestedModel: modelId,
+  const attempt = { number: (run?.attempts.length ?? 0) + 1, step, requestedModel: modelId, temperature,
     startedAt: new Date().toISOString(), request, state: 'pending', visibility };
   run?.attempts.push(attempt);
   return {
@@ -99,7 +99,8 @@ export function isRunBusy(experiment) {
 
 // Totals for one run, from the attempts a person may see (blind calls count after reveal).
 export function summarizeRun(run) {
-  const attempts = publicRunRecord(run).attempts.filter(attempt => attempt.finishedAt);
+  // A call the launcher's daily guard refused never reached OpenRouter, so it is not a call.
+  const attempts = publicRunRecord(run).attempts.filter(attempt => attempt.finishedAt && attempt.state !== 'refused');
   const sum = values => values.reduce((total, value) => total + value, 0);
   const reported = property => attempts.map(attempt => attempt.usage?.[property]).filter(value => Number.isFinite(value) && value >= 0);
   const tokens = reported('total_tokens');
@@ -112,8 +113,13 @@ export function summarizeRun(run) {
     costReported: cost.length,
     ms: sum(attempts.map(attempt => attempt.elapsedMs).filter(Number.isFinite)),
     models: [...new Set(attempts.map(attempt => attempt.requestedModel).filter(Boolean))],
+    // null means the provider's default; a run normally has one value.
+    temperatures: [...new Set(attempts.map(attempt => attempt.temperature ?? null))],
   };
 }
+
+// How the run log and reports print summarizeRun's temperatures: null is the provider's default.
+export const describeTemperatures = values => values.map(value => value === null ? 'default' : String(value)).join(' / ');
 
 export function describeRunSummary(summary) {
   if (!summary.calls) return 'No calls finished.';

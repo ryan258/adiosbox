@@ -2,6 +2,8 @@
 // Read-only. Rows are the launcher's runs/index.jsonl summaries (logged in app.js showAndLog).
 import { runLog, runOutputs } from './store.js';
 import { passRange } from './prompt-experiments.js';
+import { describeTemperatures } from './run-state.js';
+import { downloadText, localDay } from './run-export.js';
 
 const shown = 200;
 
@@ -15,6 +17,8 @@ export function logRows(summaries, titles = new Map()) {
       slug: summary.experiment ?? '',
       experiment: titles.get(summary.experiment) ?? summary.experiment ?? '',
       models: (summary.models ?? []).join(', '),
+      // Runs logged before Temperature existed have no field: '' (unknown), not "default".
+      temperature: Array.isArray(summary.temperatures) ? describeTemperatures(summary.temperatures) : '',
       calls: summary.calls ?? 0,
       tokens: summary.tokensReported ? summary.tokens : null,
       cost: summary.costReported ? summary.cost : null,
@@ -42,8 +46,8 @@ export function checksCsv(rows) {
 }
 
 export function logCsv(rows) {
-  const header = ['started', 'experiment', 'slug', 'models', 'calls', 'tokens', 'cost_usd', 'call_seconds', 'outcome'];
-  const lines = rows.map(row => [row.when, row.experiment, row.slug, row.models, row.calls, row.tokens,
+  const header = ['started', 'experiment', 'slug', 'models', 'temperature', 'calls', 'tokens', 'cost_usd', 'call_seconds', 'outcome'];
+  const lines = rows.map(row => [row.when, row.experiment, row.slug, row.models, row.temperature, row.calls, row.tokens,
     row.cost == null ? '' : row.cost.toFixed(6), row.seconds == null ? '' : row.seconds.toFixed(1), row.outcome]);
   return csvText([header, ...lines]);
 }
@@ -71,7 +75,7 @@ export function setupRunLog(experiments) {
   function draw() {
     const terms = filter.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     visible = rows.filter(row => terms.every(term =>
-      `${row.experiment} ${row.slug} ${row.models} ${row.outcome}`.toLocaleLowerCase().includes(term)));
+      `${row.experiment} ${row.slug} ${row.models} temperature ${row.temperature} ${row.outcome}`.toLocaleLowerCase().includes(term)));
     csv.disabled = !visible.length;
     checks.disabled = !visible.some(row => row.rates);
     if (!rows.length) {
@@ -102,7 +106,7 @@ export function setupRunLog(experiments) {
       view.addEventListener('click', () => show(row, view));
       const line = document.createElement('tr');
       line.append(
-        cell('td', row.when ? new Date(row.when).toLocaleString() : '—'), cell('td', link), cell('td', row.models || '—'),
+        cell('td', row.when ? new Date(row.when).toLocaleString() : '—'), cell('td', link), cell('td', [row.models || '—', row.temperature && `temperature ${row.temperature}`].filter(Boolean).join(' · ')),
         cell('td', String(row.calls)), cell('td', row.tokens == null ? '—' : row.tokens.toLocaleString('en-US')),
         cell('td', row.cost == null ? '—' : `$${row.cost.toFixed(4)}`),
         cell('td', row.seconds == null ? '—' : `${row.seconds.toFixed(1)} s`), cell('td', row.outcome || '—'), cell('td', view));
@@ -167,12 +171,7 @@ export function setupRunLog(experiments) {
   filter.addEventListener('input', draw);
   for (const experiment of experiments) experiment.addEventListener('run-logged', () => { if (panel.open) load(); });
   function download(text, name, done) {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `adiosbox-${name}-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    downloadText(text, `adiosbox-${name}-${localDay()}.csv`, 'text/csv');
     status.textContent = done;
   }
   csv.addEventListener('click', () =>

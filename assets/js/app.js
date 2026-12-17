@@ -16,7 +16,7 @@ import {
   summarizeRun, timeoutReason, withCallDeadline,
 } from './run-state.js';
 import {
-  CompletionError, completionBody, describeModel, freeRetryLimit, isFreeModel, readCompletion, withFreeRetries,
+  CompletionError, completionBody, describeModel, freeRetryLimit, isFreeModel, readCompletion, readTemperature, withFreeRetries,
 } from './completion-options.js';
 
 const local = document.body.hasAttribute('data-local-openrouter');
@@ -83,12 +83,13 @@ async function completeOnce({
   }
   const headers = { 'Content-Type': 'application/json' };
   if (!local) headers.Authorization = `Bearer ${apiKey}`;
-  const body = JSON.stringify(completionBody({ modelId, prompt, input, includeUsage, provider, enforceTeachbackSchema }));
+  const temperature = readTemperature();
+  const body = JSON.stringify(completionBody({ modelId, prompt, input, includeUsage, provider, enforceTeachbackSchema, temperature }));
   if (new TextEncoder().encode(body).length > limits.requestBytes) {
     throw new CompletionError('The full request is too large. Shorten the input or prompt.', false, 'edit-request');
   }
   const request = traceBody(body, apiKey);
-  const attempt = { step, modelId, request: local ? null : request, visibility };
+  const attempt = { step, modelId, temperature, request: local ? null : request, visibility };
   const finishTrace = callTrace.start(experiment, step, attempt.request, visibility);
   const finishAttempt = recordAttempt(signal, attempt);
   const finish = update => {
@@ -114,6 +115,13 @@ async function completeOnce({
       http_status: response?.status ?? null });
     if (!signal.aborted && error instanceof Error) error.retryable = true;
     throw error;
+  }
+  if (local && response.headers.get('X-Adiosbox-Limit')) {
+    // The launcher's own daily guard: nothing reached OpenRouter, and another try today would be refused too.
+    finish({ state: 'refused', http_status: response.status, outcome: 'failed' });
+    let message;
+    try { message = JSON.parse(responseText).error; } catch { /* use the fallback below */ }
+    throw new CompletionError(typeof message === 'string' ? message : 'The local launcher refused the call.');
   }
   let tracedResponse;
   if (local && response.headers.get('X-Adiosbox-Trace') === '1') {
@@ -148,7 +156,7 @@ async function completeOnce({
   }
   // The trace's state is the HTTP result; outcome says how the completion itself ended.
   try {
-    const result = readCompletion(response, redactTraceText(responseText, apiKey), { modelId, provider, includeUsage, local });
+    const result = readCompletion(response, redactTraceText(responseText, apiKey), { modelId, provider, includeUsage, local, temperature });
     finish({
       outcome: result.truncated ? 'truncated' : 'completed',
       reportedModel: result.reportedModel || null,

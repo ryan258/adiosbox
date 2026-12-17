@@ -102,6 +102,11 @@
       <p class="help">{{ if $local }}Your local key is ready. Pick a model and run anything.{{ else }}You only need this to run your own input. The worked examples are free to read.{{ end }}</p>
       <div class="setup-grid">
         {{ partial "model-picker.html" (dict "id" "model" "label" "Model" "helpID" "model-help") }}
+        <div class="temperature">
+          <label for="temperature">Temperature</label>
+          <input id="temperature" type="number" min="0" max="2" step="0.1" inputmode="decimal" placeholder="Provider default" aria-describedby="temperature-help">
+          <p id="temperature-help" class="help">Empty lets each provider use its own default, which varies. Set 0 to 2 to compare pass rates across providers; 0 makes repeats nearly identical. Every run records it.</p>
+        </div>
         {{ if not $local }}
         <div class="connection" id="connection">
           <div class="label-row key-label">

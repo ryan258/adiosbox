@@ -1,8 +1,8 @@
 import { cleanProgress } from './play-state.js';
 import { progressFor, restoreProgress } from './predict.js';
 import limits from '../limits.json' with { type: 'json' };
-import { describeRunSummary, graphLabModes, isRunBusy, summarizeRun } from './run-state.js';
-import { runOutputs } from './run-export.js';
+import { describeRunSummary, describeTemperatures, graphLabModes, isRunBusy, summarizeRun } from './run-state.js';
+import { downloadText, localDay, runOutputs } from './run-export.js';
 import { hasDiskStore, loadDiskCases, saveDiskCases } from './store.js';
 
 const prefix = 'adiosbox.case.1.';
@@ -137,7 +137,7 @@ export function rerunReport({ title, slug, model, date, total, results }) {
     `- Cases: ${results.length} of ${total} run`, ''];
   for (const [index, result] of results.entries()) {
     lines.push(`## ${index + 1}. ${result.name}`, '', `**Expected:** ${result.expected || '(none written)'}`, '',
-      `**Outcome:** ${result.state}${result.cost ? ` · ${result.cost}` : ''}${result.note ? ` · ${result.note}` : ''}`, '');
+      `**Outcome:** ${result.state}${result.temperature ? ` · temperature ${result.temperature}` : ''}${result.cost ? ` · ${result.cost}` : ''}${result.note ? ` · ${result.note}` : ''}`, '');
     for (const output of result.outputs ?? []) lines.push(`### ${output.title || 'Output'}`, '', fence(output.text), '');
   }
   lines.push('Judge each output against its expected behavior yourself; this report does not grade free text.', '');
@@ -512,6 +512,7 @@ export function setupCases(experiments, model, openExperiment) {
         const result = arms.length < 2 ? arms[0] ?? { state: 'not run', note: 'No run button was available.' } : {
           state: arms.map(arm => arm.state).join(' / '),
           cost: arms.map(arm => arm.cost).filter(Boolean).join('; '),
+          temperature: [...new Set(arms.map(arm => arm.temperature).filter(Boolean))].join(' / '),
           note: arms.map(arm => arm.note).filter(Boolean).join(' '),
           outputs: arms.flatMap(arm => arm.outputs ?? []),
         };
@@ -527,11 +528,11 @@ export function setupCases(experiments, model, openExperiment) {
     }
     if (!results.length) return;
     const date = new Date();
-    download(rerunReport({ title, slug: experiment.id, model: modelId, date: date.toISOString(), total: cases.length, results }),
-      `adiosbox-rerun-${experiment.id}-${date.toISOString().slice(0, 10)}.md`, 'text/markdown');
+    downloadText(rerunReport({ title, slug: experiment.id, model: modelId, date: date.toISOString(), total: cases.length, results }),
+      `adiosbox-rerun-${experiment.id}-${localDay(date)}.md`, 'text/markdown');
     const ran = results.filter(result => result.state !== 'not run').length;
     const failed = results.filter(result => /failed|canceled/.test(result.state)).length;
-    show(libraryStatus, `${ran} of ${cases.length} cases ran${failed ? ` (${failed} failed or canceled)` : ''}${ran < results.length ? `, ${results.length - ran} could not start (reasons in the report)` : ''}. The report downloaded${ran ? ', and each run is in the run log' : ''}.`, ran < results.length || failed > 0);
+    show(libraryStatus, `${stopped ? 'Stopped. ' : ''}${ran} of ${cases.length} cases ran${failed ? ` (${failed} failed or canceled)` : ''}${ran < results.length ? `, ${results.length - ran} could not start (reasons in the report)` : ''}. The report downloaded${ran ? ', and each run is in the run log' : ''}.`, ran < results.length || failed > 0);
   });
 
   // Mirrors repeatPlan in comparison-lab.js: prompt labs multiply by runs per model and extra models.
@@ -564,8 +565,8 @@ export function setupCases(experiments, model, openExperiment) {
     return new Promise(resolve => {
       const limit = setTimeout(() => finish({ state: 'timed out', note: 'Still running; the rerun stopped here.' }),
         (callsPerRun(experiment, model.value.trim()) * 3 + 1) * limits.callSeconds * 1000);
-      const settled = ({ detail: { run, state } }) => finish({
-        state, cost: describeRunSummary(summarizeRun(run)), outputs: runOutputs(experiment, run) });
+      const settled = ({ detail: { run, state } }) => finish({ state, cost: describeRunSummary(summarizeRun(run)),
+        temperature: describeTemperatures(summarizeRun(run).temperatures), outputs: runOutputs(experiment, run) });
       // Refused before any call (say, no key or a router where a specific model is required): read why.
       const idle = () => setTimeout(() => finish({ state: 'not run',
         note: experiment.querySelector('[data-part="run-status"]')?.textContent.trim() || 'The run did not start.' }), 0);
@@ -580,15 +581,6 @@ export function setupCases(experiments, model, openExperiment) {
       button.form.requestSubmit(button);
       if (!isRunBusy(experiment)) setTimeout(() => { if (!isRunBusy(experiment)) idle(); }, 0);
     });
-  }
-
-  function download(text, name, type) {
-    const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
 
   function readDraft() {
@@ -712,13 +704,7 @@ export function setupCases(experiments, model, openExperiment) {
   });
 
   get('case-export').addEventListener('click', () => {
-    const payload = JSON.stringify({ format, schemaVersion, cases: records }, null, 2);
-    const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'adiosbox-cases.json';
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadText(JSON.stringify({ format, schemaVersion, cases: records }, null, 2), `adiosbox-cases-${localDay()}.json`, 'application/json');
     show(libraryStatus, 'Case export ready.');
   });
 

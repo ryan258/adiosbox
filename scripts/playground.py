@@ -57,6 +57,14 @@ SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*", re.ASCII)
 RUN_ID = re.compile(r"[a-f0-9-]{36}", re.ASCII)
 KEY_TEXT = re.compile(r"sk-or-v1-[A-Za-z0-9_-]{16,}")
 STORE_LOCK = threading.Lock()
+# A guard against a runaway loop or a bug, not a billing control: set a credit limit on the key for that.
+# ponytail: counted in memory, so a restart resets it; persist the count if a real limit is ever needed.
+DAILY_CALLS = os.environ.get("ADIOSBOX_DAILY_CALLS") or "500"
+if not DAILY_CALLS.isdecimal():
+    raise SystemExit("ADIOSBOX_DAILY_CALLS must be a whole number of calls (0 turns the guard off).")
+DAILY_CALLS = int(DAILY_CALLS)
+CALLS = {"day": None, "count": 0}
+CALLS_LOCK = threading.Lock()
 
 
 class Conflict(Exception):
@@ -66,6 +74,19 @@ class Conflict(Exception):
 def caps_reasoning(model, payload):
     free = model == "openrouter/free" or model.endswith(":free")
     return model in REASONING_CAPPED or (free and "provider" not in payload)
+
+
+def take_call(limit=None, today=None):
+    """Count one OpenRouter call against today's guard; False once the day's limit is spent."""
+    limit = DAILY_CALLS if limit is None else limit
+    today = today or date.today()
+    with CALLS_LOCK:
+        if CALLS["day"] != today:
+            CALLS.update(day=today, count=0)
+        if limit and CALLS["count"] >= limit:
+            return False
+        CALLS["count"] += 1
+        return True
 
 
 def load_key(path):
@@ -111,6 +132,12 @@ def completion_request(payload):
             raise ValueError
         cleaned["reasoning"] = {"max_tokens": tokens}
         cleaned["max_tokens"] = REASONING_COMPLETION_TOKEN_LIMIT
+    if "temperature" in payload:
+        # Mirrors readTemperature in assets/js/completion-options.js.
+        temperature = payload["temperature"]
+        if type(temperature) not in (int, float) or not 0 <= temperature <= 2:
+            raise ValueError
+        cleaned["temperature"] = temperature
     usage = payload.get("usage")
     if isinstance(usage, dict) and usage.get("include") is True:
         cleaned["usage"] = {"include": True}
@@ -140,7 +167,8 @@ def complete(api_key, payload, seconds=None):
     try:
         connection.request(
             "POST", "/api/v1/chat/completions", body=json.dumps(payload).encode(),
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            # X-Title files these calls under "Adiosbox" on OpenRouter's activity page.
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "X-Title": "Adiosbox"},
         )
         # getresponse() may hand the socket to the response and clear connection.sock, so keep it now.
         sock = connection.sock
@@ -328,7 +356,8 @@ def run_outputs(data_dir, run_id):
                 entry = json.loads(line)
             except ValueError:
                 continue
-            if entry.get("summary", {}).get("runId") == run_id:
+            summary = entry.get("summary") if isinstance(entry, dict) else None
+            if isinstance(summary, dict) and summary.get("runId") == run_id:
                 found = entry.get("outputs") if isinstance(entry.get("outputs"), list) else []
         if found is not None:
             return found
@@ -480,6 +509,17 @@ class PlaygroundHandler(SimpleHTTPRequestHandler):
             payload = completion_request(payload)
         except (ValueError, RecursionError):
             self.send_error(400)
+            return
+        if not take_call():
+            body = json.dumps({"error": f"The launcher stopped at its daily guard of {DAILY_CALLS} calls, so nothing was sent. "
+                               "Raise ADIOSBOX_DAILY_CALLS (0 turns it off) and restart, or wait until tomorrow."}).encode()
+            self.send_response(429)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("X-Adiosbox-Limit", "daily")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
             return
 
         status, body = complete(self.api_key, payload)

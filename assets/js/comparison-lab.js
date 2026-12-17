@@ -3,7 +3,9 @@ import { prepareFactInputs } from './fact-test.js';
 import { appendRunRecord, runRecordText } from './handoff.js';
 import { canaryGraderRevision, canaryHistory, runPromptExperiment, summarizeRepeats, validatePromptCase } from './prompt-experiments.js';
 import { hasDiskStore, runHistory } from './store.js';
-import { beginRun, keyClearedReason, linkRunOutput, setRunActivity, withCallDeadline } from './run-state.js';
+import {
+  beginRun, describeTemperatures, keyClearedReason, linkRunOutput, setRunActivity, summarizeRun, withCallDeadline,
+} from './run-state.js';
 import { formatWrittenResults } from './layouts.js';
 
 const normalize = value => value.normalize('NFKC').toLowerCase()
@@ -589,7 +591,8 @@ export function setupLab(experiment, ui) {
           }
         }
         const { rates, markdown } = summarizeRepeats(runs);
-        if (matrix) record('Pass rates', markdown);
+        // Pass rates mean little without the sampling setting: the values these calls sent ("default" is each provider's own).
+        if (matrix) record('Pass rates', `${markdown}\n\nTemperature: ${describeTemperatures(summarizeRun(runRecord).temperatures) || 'none sent'}.`);
         runRecord.outcome = { technique: spec.technique, repeats: plan.repeats, models: plan.models, rates, runs };
         setStatus(status, received
           ? `${scorable} of ${received} replies were complete enough to check. ${matrix ? 'The pass-rate table is at the end of the run record.' : 'Review the answers and checks in the run record.'}`

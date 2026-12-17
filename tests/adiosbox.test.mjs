@@ -12,15 +12,15 @@ import { checkFactPair, compareFactChecks, prepareFactInputs, sameFactScenario }
 import { parseInline, parseMarkdown } from '../assets/js/markdown.js';
 import { enrich, readFields, sections, stepKind, toneFor, unmatched } from '../assets/js/layouts.js';
 import {
-  CompletionError, completionBody, freeRetryLimit, readCompletion, withFreeRetries,
+  CompletionError, completionBody, freeRetryLimit, readCompletion, readTemperature, withFreeRetries,
 } from '../assets/js/completion-options.js';
 import {
   canaryHistory, checkSchedule, gradeCanary, passRange, readVote, runPromptExperiment, summarizeRepeats, validatePromptCase,
 } from '../assets/js/prompt-experiments.js';
-import { readExport, runOutputs } from '../assets/js/run-export.js';
+import { localDay, readExport, runOutputs } from '../assets/js/run-export.js';
 import { checksCsv, logCsv, logRows } from '../assets/js/run-log.js';
 import {
-  beginRun, describeRunSummary, keyClearedReason, linkRunOutput, publicRunRecord, receipts, recordAttempt, settledState,
+  beginRun, describeRunSummary, describeTemperatures, keyClearedReason, linkRunOutput, publicRunRecord, receipts, recordAttempt, settledState,
   summarizeRun, timeoutReason,
 } from '../assets/js/run-state.js';
 import { createExperimentGraph, requestLimits } from '../assets/graph-runtime.js';
@@ -219,13 +219,15 @@ test('repeat runs grade every pass the same way and add up per model', async () 
 test('a run summary totals what OpenRouter reported and says what it did not', () => {
   const run = { attempts: [
     { finishedAt: 't', requestedModel: 'test/a', elapsedMs: 1200, usage: { total_tokens: 100, cost: 0.002 } },
-    { finishedAt: 't', requestedModel: 'test/a', elapsedMs: 800, usage: { total_tokens: 50 } },
+    { finishedAt: 't', requestedModel: 'test/a', elapsedMs: 800, temperature: 0, usage: { total_tokens: 50 } },
     { finishedAt: 't', requestedModel: 'test/b', elapsedMs: 500, visibility: { revealed: false }, usage: { cost: 9 } },
+    { finishedAt: 't', requestedModel: 'test/c', state: 'refused', temperature: 1 },
     { requestedModel: 'test/a' },
   ] };
   const summary = summarizeRun(run);
   assert.deepEqual([summary.calls, summary.tokens, summary.cost, summary.ms, summary.models], [2, 150, 0.002, 2000, ['test/a']],
-    'hidden blind calls and unfinished attempts stay out of the totals');
+    'hidden blind calls, unfinished attempts, and calls the daily guard refused stay out of the totals');
+  assert.equal(describeTemperatures(summary.temperatures), 'default / 0');
   assert.equal(describeRunSummary(summary), '2 calls · 150 tokens · $0.0020 (1 of 2 reported) · 2.0 s call time');
   assert.equal(describeRunSummary(summarizeRun({ attempts: [] })), 'No calls finished.');
   run.attempts[2].visibility.revealed = true;
@@ -301,6 +303,7 @@ playground.log_run(data, {**run('d' * 36, 'finished'), 'outputs': [{'title': 'Ol
 playground.log_run(data, {**run('d' * 36, 'finished'), 'outputs': [{'title': 'New', 'text': 'picked up'}]}, 'sk-fake-test-key', month='2026-12')
 out['outputs'] = playground.run_outputs(data, 'd' * 36)
 out['no_outputs'] = playground.run_outputs(data, 'c' * 36)
+with open(data / 'runs' / '2026-12.jsonl', 'a') as odd: odd.write('["' + 'e' * 36 + '"]\\n{"summary": "' + 'e' * 36 + '"}\\n')
 out['missing'] = playground.run_outputs(data, 'e' * 36)
 out['bad_id'] = refused(lambda: playground.run_outputs(data, '../x'))
 print(json.dumps(out))
@@ -577,6 +580,21 @@ print(json.dumps([catalog.specs, catalog.experiments, catalog.examples["beer"], 
   }
 });
 
+test('every bold UI label in the Manual still exists on the local page or in the browser code', {
+  skip: !localHtml,
+}, () => {
+  const plain = text => text.replace(/<[^>]+>/g, ' ').replace(/&rsquo;|&#39;|’/g, "'").replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+  const js = readdirSync(new URL('assets/js/', root)).map(file => read(`assets/js/${file}`)).join('\n');
+  const page = plain(readFileSync(localHtml, 'utf8')) + plain(js);
+  // A bold phrase ending in "." is emphasis, not a control; "A → B" names two places; keys are not on the page.
+  const labels = [...read('docs/the-missing-manual.md').matchAll(/\*\*([^*\n]{2,60})\*\*/g)]
+    .map(([, label]) => label.trim()).filter(label => !label.endsWith('.') && !/^(Ctrl|⌘)/.test(label))
+    .flatMap(label => label.split(' → ')).map(label => label.replace(/:$/, ''));
+  const missing = [...new Set(labels)].filter(label => !page.includes(plain(label)));
+  assert.deepEqual(missing, [], 'rename the label in the Manual, or restore it in the page');
+});
+
 test('clean builds expose the right setup and distinct call-budget controls', {
   skip: !localHtml,
 }, () => {
@@ -625,6 +643,18 @@ except ValueError: print('null')
   assert.equal(relay({ ...body, reasoning: { max_tokens: 99999 } }), null);
   const { provider, ...unpinned } = body;
   assert.equal(relay(unpinned), null, 'a response format needs a pinned provider');
+  const cool = completionBody({ modelId: 'openai/gpt-oss-20b', prompt: 's', input: 'u', temperature: 0 });
+  assert.equal(cool.temperature, 0, 'temperature 0 is sent, not dropped as falsy');
+  assert.equal('temperature' in paid, false, 'an empty Temperature leaves the provider default');
+  assert.deepEqual(relay(cool), cool);
+  assert.equal(relay({ ...cool, temperature: 2.5 }), null);
+  assert.equal(relay({ ...cool, temperature: true }), null, 'a boolean is not a temperature');
+  assert.equal(relay({ ...cool, temperature: '0.5' }), null);
+  assert.equal(readTemperature({ value: ' ' }), undefined);
+  assert.equal(readTemperature({ value: '0.7' }), 0.7);
+  for (const value of ['-1', '2.1', 'warm']) assert.throws(() => readTemperature({ value }), CompletionError);
+  assert.throws(() => readTemperature({ value: '', validity: { badInput: true } }), CompletionError,
+    'text a number field cannot parse is refused, not sent as the provider default');
 });
 
 test('call traces redact the key, including its JSON-escaped form', () => {
@@ -1148,7 +1178,7 @@ print(json.dumps([module.MAX_REQUEST, module.COMPLETION_TOKEN_LIMIT, sorted(modu
 test('the run log lists runs newest first and exports a spreadsheet-safe CSV', () => {
   const rows = logRows([
     { runId: '1', experiment: 'a-tuesday-in-2036', startedAt: '2026-12-01T10:00:00Z', state: 'finished',
-      calls: 1, tokens: 900, tokensReported: 1, cost: 0.0012, costReported: 1, ms: 4200, models: ['test/a'] },
+      calls: 1, tokens: 900, tokensReported: 1, cost: 0.0012, costReported: 1, ms: 4200, models: ['test/a'], temperatures: [0] },
     { runId: '2', experiment: 'canary-say-unknown', startedAt: '2026-12-02T10:00:00Z', state: 'finished',
       calls: 3, tokens: 0, tokensReported: 0, cost: 0, costReported: 0, ms: 9000, models: ['=HYPERLINK("x")', 'test/b'],
       outcome: { runs: [{ verdict: { result: 'pass' } }, { verdict: { result: 'pass' } }, { verdict: { result: 'fail' } }],
@@ -1158,26 +1188,32 @@ test('the run log lists runs newest first and exports a spreadsheet-safe CSV', (
   assert.equal(rows[0].outcome, 'finished · pass · fail');
   assert.equal(rows[0].cost, null, 'an unreported cost stays unknown, not $0');
   assert.equal(rows[1].experiment, 'A Tuesday in 2036');
+  assert.deepEqual(rows.map(row => row.temperature), ['', '0'], 'an older summary without temperatures stays unknown');
   const [header, first, second] = logCsv(rows).trimEnd().split('\r\n');
-  assert.equal(header, 'started,experiment,slug,models,calls,tokens,cost_usd,call_seconds,outcome');
-  assert.match(first, /,"'=HYPERLINK\(""x""\), test\/b",3,,,9\.0,/, 'a formula is neutralized and quoted');
-  assert.match(second, /,1,900,0\.001200,4\.2,finished$/);
+  assert.equal(header, 'started,experiment,slug,models,temperature,calls,tokens,cost_usd,call_seconds,outcome');
+  assert.match(first, /,"'=HYPERLINK\(""x""\), test\/b",,3,,,9\.0,/, 'a formula is neutralized and quoted');
+  assert.match(second, /,0,1,900,0\.001200,4\.2,finished$/);
   const checkLines = checksCsv(rows).trimEnd().split('\r\n');
   assert.equal(checkLines.length, 3, 'one row per model and check; runs without rates add none');
   assert.equal(checkLines[1], '2026-12-02T10:00:00Z,canary-say-unknown,canary-say-unknown,test/b,Right decision,2,3,0,21–94%');
   assert.match(checkLines[2], /,Names the gap,0,0,0,$/);
 });
 
+test('download file names use the local date, not the UTC one', () => {
+  assert.equal(localDay(new Date(2026, 11, 15, 23, 59)), '2026-12-15');
+  assert.equal(localDay(new Date(2027, 0, 5, 0, 1)), '2027-01-05');
+});
+
 test('the rerun report puts each expected behavior beside its output and fences replies safely', () => {
   const report = rerunReport({ title: 'Rough notes', slug: 'rough-notes', model: 'test/a', date: '2026-12-15T06:00:00Z', total: 3,
     results: [
-      { name: 'Short notes', expected: 'Names the owner', state: 'finished', cost: '1 call, $0.0010',
+      { name: 'Short notes', expected: 'Names the owner', state: 'finished', temperature: '0', cost: '1 call, $0.0010',
         outputs: [{ title: 'Result', text: 'Owner: Sam\n```\nnot a fence' }] },
       { name: 'No key', expected: '', state: 'not run', note: 'Enter your OpenRouter key.' },
     ] });
   assert.match(report, /^# Rerun: Rough notes$/m);
   assert.match(report, /- Cases: 2 of 3 run/);
-  assert.match(report, /\*\*Expected:\*\* Names the owner\n\n\*\*Outcome:\*\* finished · 1 call, \$0\.0010/);
+  assert.match(report, /\*\*Expected:\*\* Names the owner\n\n\*\*Outcome:\*\* finished · temperature 0 · 1 call, \$0\.0010/);
   assert.match(report, /````text\nOwner: Sam\n```\nnot a fence\n````/, 'a reply with a fence gets a longer one');
   assert.match(report, /\*\*Expected:\*\* \(none written\)\n\n\*\*Outcome:\*\* not run · Enter your OpenRouter key\./);
 });
@@ -1187,6 +1223,20 @@ test('the experiment schema doc lists every graph mode with the budget the runti
   const rows = new Map([...doc.matchAll(/^\| `([a-z-]+)` \| (\d+) \|/gm)].map(([, mode, calls]) => [mode, Number(calls)]));
   const { graphCalls } = JSON.parse(readFileSync(new URL('assets/limits.json', root), 'utf8'));
   assert.deepEqual(Object.fromEntries(rows), graphCalls);
+});
+
+test('the launcher daily call guard refuses past its limit, resets each day, and 0 turns it off', () => {
+  const result = JSON.parse(execFileSync('python3', ['-I', '-B', '-c', `
+import json, sys
+from datetime import date
+sys.path.insert(0, ${JSON.stringify(new URL('scripts', root).pathname)})
+import playground
+day, next_day = date(2026, 12, 15), date(2026, 12, 16)
+out = [playground.take_call(2, day) for _ in range(3)] + [playground.take_call(2, next_day)]
+out += [all(playground.take_call(0, next_day) for _ in range(5))]
+print(json.dumps(out))
+`]).toString());
+  assert.deepEqual(result, [true, true, false, true, true]);
 });
 
 test('the launcher keeps deletion markers a browser forgot, refuses malformed ones, and drops old ones', () => {

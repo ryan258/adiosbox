@@ -65,8 +65,21 @@ export async function withFreeRetries(modelId, signal, attempt, delays = [1000, 
   }
 }
 
+// The Temperature field in Your setup: undefined when empty (each provider's default), else 0 to 2.
+// Mirrored by the temperature check in scripts/playground.py completion_request.
+export function readTemperature(field = globalThis.document?.getElementById('temperature')) {
+  const text = field?.value.trim() ?? '';
+  // A number field reports text it can't parse ("abc", "0,5") as an empty value; that must not mean "default".
+  if (!text && !field?.validity?.badInput) return undefined;
+  const value = Number(text);
+  if (!text || !Number.isFinite(value) || value < 0 || value > 2) {
+    throw new CompletionError('Set Temperature in Your setup to a number from 0 to 2, or leave it empty.', false, 'edit-request');
+  }
+  return value;
+}
+
 // The one request body for hosted and local runs. The local launcher validates it and forwards it.
-export function completionBody({ modelId, prompt, input, includeUsage = false, provider, enforceTeachbackSchema = false }) {
+export function completionBody({ modelId, prompt, input, includeUsage = false, provider, enforceTeachbackSchema = false, temperature }) {
   return {
     model: modelId,
     messages: [
@@ -75,6 +88,7 @@ export function completionBody({ modelId, prompt, input, includeUsage = false, p
     ],
     max_tokens: capsReasoning(modelId, provider) ? reasoningCompletionTokenLimit : completionTokenLimit,
     stream: false,
+    ...(temperature !== undefined && { temperature }),
     ...(capsReasoning(modelId, provider) && { reasoning: { max_tokens: reasoningTokenLimit } }),
     ...(includeUsage && { usage: { include: true } }),
     ...(provider && { provider: { only: [provider], allow_fallbacks: false, require_parameters: true } }),
@@ -122,10 +136,12 @@ export class CompletionError extends Error {
 const transientStatus = new Set([408, 429, 500, 502, 503, 504]);
 
 // Turn one OpenRouter response into a completion or a CompletionError marked retryable only when another try may help.
-export function readCompletion(response, responseText, { modelId, provider, includeUsage = false, local = false }) {
+export function readCompletion(response, responseText, { modelId, provider, includeUsage = false, local = false, temperature }) {
   if (!response.ok) {
     if (provider && response.status === 404) {
-      throw new CompletionError(`OpenRouter found no matching endpoint for ${modelId} at ${provider}. Check the provider and its supported parameters.`);
+      // A pinned provider must accept every parameter sent, and some reasoning models take no temperature.
+      throw new CompletionError(`OpenRouter found no matching endpoint for ${modelId} at ${provider}. Check the provider and its supported parameters.${
+        temperature === undefined ? '' : ' Temperature counts: clear it under Your setup if this provider does not take one.'}`);
     }
     throw new CompletionError([providerError(response.status, local), openRouterMessage(responseText)].filter(Boolean).join(' '),
       transientStatus.has(response.status), [401, 402, 403].includes(response.status) ? 'connection' : '');

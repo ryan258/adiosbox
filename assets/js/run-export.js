@@ -136,6 +136,26 @@ function setupEntries(experiment) {
   return text.length ? [{ title: 'Setup', text: text.join('\n\n'), state: 'record' }] : [];
 }
 
+// Today's date where the person is, for file names (toISOString would say tomorrow on a US evening).
+export const localDay = (date = new Date()) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+// The one way a file leaves the page. Throws if the browser refuses, so callers can say so.
+export function downloadText(text, filename, type) {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    // Allow the browser to begin the download before releasing the object URL.
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
+}
+
 globalThis.document?.addEventListener('click', event => {
   const button = event.target.closest('[data-export-format]');
   if (!button) return;
@@ -172,19 +192,10 @@ globalThis.document?.addEventListener('click', event => {
   const content = (html ? renderHtml : renderMarkdown)(heading, exportNote, available, timestamp);
   const mimeType = html ? 'text/html' : 'text/markdown';
   const filename = `${experiment.id}-${label}-${timestamp.replace(/[:.]/g, '-')}.${format}`;
-  const url = URL.createObjectURL(new Blob([content], { type: `${mimeType};charset=utf-8` }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.append(link);
   try {
-    link.click();
+    downloadText(content, filename, mimeType);
     status.textContent = html ? 'HTML export ready.' : 'Markdown export ready.';
   } catch {
     status.textContent = 'Could not start the download. Try again.';
-  } finally {
-    link.remove();
-    // Allow the browser to begin the download before releasing the object URL.
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
 });
