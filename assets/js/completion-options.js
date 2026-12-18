@@ -3,10 +3,10 @@ import limits from '../limits.json' with { type: 'json' };
 export const teachbackRoutes = ['proceed', 'revise', 'stop'];
 export const providerSlug = /^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*){0,2}$/;
 // Limits shared with the Hugo templates and scripts/playground.py live in assets/limits.json.
-export const completionTokenLimit = limits.completionTokens;
-export const reasoningTokenLimit = limits.reasoningTokens;
+const completionTokenLimit = limits.completionTokens;
+const reasoningTokenLimit = limits.reasoningTokens;
 // A capped reasoning model gets extra room so the answer still fits if its endpoint ignores the cap.
-export const reasoningCompletionTokenLimit = limits.reasoningCompletionTokens;
+const reasoningCompletionTokenLimit = limits.reasoningCompletionTokens;
 const reasoningCapped = new Set(limits.reasoningCappedModels);
 
 const teachbackFormat = {
@@ -31,7 +31,7 @@ export const isFreeModel = id => id === 'openrouter/free' || id.endsWith(':free'
 // now reasons, so free models (and the router) get the same cap as the Nemotron Super VL IDs. A provider-pinned
 // request skips it for free models, because require_parameters would rule out endpoints that don't take it.
 // Mirrored by caps_reasoning in scripts/playground.py.
-export const capsReasoning = (modelId, provider) => reasoningCapped.has(modelId) || (isFreeModel(modelId) && !provider);
+const capsReasoning = (modelId, provider) => reasoningCapped.has(modelId) || (isFreeModel(modelId) && !provider);
 
 // Free endpoints are flaky, and a retry costs nothing, so a failure marked retryable: true may get another try.
 // Paid models never retry silently, and anything not explicitly marked retryable stops at once.

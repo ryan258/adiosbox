@@ -3,7 +3,7 @@ import limits from '../limits.json' with { type: 'json' };
 export const receipts = new WeakMap();
 // Control-flow abort reasons. Recovery compares by identity, so the wording can change freely;
 // toString keeps them readable wherever a status or run record shows the abort reason.
-export class StopReason extends Error {
+class StopReason extends Error {
   toString() {
     return this.message;
   }
@@ -93,8 +93,7 @@ export function recordAttempt(signal, { step, modelId, temperature = null, reque
 }
 
 export function isRunBusy(experiment) {
-  const state = activity.get(experiment);
-  return state === 'running' || state === 'waiting for your choice';
+  return busy.includes(activity.get(experiment));
 }
 
 // Totals for one run, from the attempts a person may see (blind calls count after reveal).

@@ -40,7 +40,7 @@ export function parseInline(text) {
 }
 
 // Single newlines inside a paragraph stay visible line breaks, matching how the plain output read.
-export function inlineLines(lines) {
+function inlineLines(lines) {
   return lines.flatMap((line, index) => [...(index ? [{ type: 'br' }] : []), ...parseInline(line.trim())]);
 }
 

@@ -13,11 +13,11 @@ const speakerLine = /^([A-Z][\w’'. ]{0,24}):\s+(.+)$/;
 const verdictLine = /^(supported|contradicted|unclear|partly supported|unsupported)\s*[—–-]\s*(.+)$/i;
 const tagSuffix = /\s*\[([A-Z0-9]{1,3})\]$/;
 
-export const norm = text => String(text).toLowerCase().replace(tagSuffix, '').replace(/[“”"’']/g, '')
+const norm = text => String(text).toLowerCase().replace(tagSuffix, '').replace(/[“”"’']/g, '')
   .replace(/[:.]$/, '').replace(/\s+/g, ' ').trim();
 const matches = (label, wanted) => wanted !== undefined && [].concat(wanted).some(item => norm(label).startsWith(norm(item)));
 
-export function plainText(nodes) {
+function plainText(nodes) {
   return nodes.map(node => typeof node === 'string' ? node : node.text ?? (node.children ? plainText(node.children) : '')).join('');
 }
 
