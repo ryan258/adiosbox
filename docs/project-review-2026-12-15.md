@@ -177,6 +177,8 @@ The theme stays **evidence you can trust, keep, and reproduce**, local-first and
 
 ## 4b. Design: streaming replies (E1)
 
+**Built 2026-12-18**; see the evening roadmap's §5 for what shipped and how it was verified.
+
 Not built tonight: it changes the request path in both the browser and the launcher, and only live OpenRouter calls can confirm the stream format. This is the plan, sized for one sitting with a few cents of test calls.
 
 **Scope.** Single-prompt, chain, comparison, and fact-test calls, plus prompt-lab calls. Graph nodes stay whole-reply: they parse JSON routes, and a partial route is useless.

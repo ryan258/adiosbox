@@ -35,7 +35,7 @@ Imagine a science fair. Every table has one experiment, a card that explains it,
 ## What you can do
 
 1. **Read.** Open any experiment and read its sample, beer example, canary, and brewery mishap. No key needed.
-2. **Try.** Pick a model, load the sample or type your own input, and press its run button (**Run it**, **Run A**, **Run the graph**, and so on).
+2. **Try.** Pick a model, load the sample or type your own input, and press its run button (**Run it**, **Run A**, **Run the graph**, and so on). Single-prompt, chain, A/B, and fact-test answers appear as they are written (with a thinking note while a reasoning model thinks); graph and lab runs wait for the whole answer.
 3. **Compare.** Some experiments run two versions side by side. Highlights show lines that appear in only one answer.
 4. **Chain.** Some experiments pass one answer into the next step, like a relay race.
 5. **Branch.** Graph experiments split the work into paths, pick the best one, and sometimes stop to ask you before going on.
@@ -56,7 +56,7 @@ Think of these as four kinds of science-fair table.
 
 AI services sometimes hiccup. Adiosbox tries to keep what already worked.
 
-- **Free models** get up to two quiet retries per run.
+- **Free models** get up to two quiet retries per run, unless answer text has already started appearing.
 - **Pick up** appears when a step fails partway through. It keeps the finished steps and only resends the broken ones, so you don't pay twice.
 - **Cancel** stops a run. On a hosted copy, clearing your key also stops every run on the page.
 - **Call trace** in the header shows the last 20 questions and answers as raw data, with your key hidden.
