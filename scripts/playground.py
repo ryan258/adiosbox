@@ -67,6 +67,10 @@ CALLS = {"day": None, "count": 0}
 CALLS_LOCK = threading.Lock()
 
 
+class ClientGone(Exception):
+    """The browser closed the connection mid-stream (canceled, timed out, or left the page)."""
+
+
 class Conflict(Exception):
     """cases.json changed since this browser last read it."""
 
@@ -122,7 +126,8 @@ def completion_request(payload):
             raise ValueError
         clean_messages.append({"role": role, "content": content})
     cleaned = {
-        "model": model, "messages": clean_messages, "max_tokens": COMPLETION_TOKEN_LIMIT, "stream": False,
+        "model": model, "messages": clean_messages, "max_tokens": COMPLETION_TOKEN_LIMIT,
+        "stream": payload.get("stream") is True,
     }
     if "reasoning" in payload:
         if not caps_reasoning(model, payload):
@@ -159,6 +164,23 @@ def completion_request(payload):
     return cleaned
 
 
+def read_body(response, sock, deadline):
+    """Read the whole body by the deadline (TimeoutError past it); a body over MAX_RESPONSE comes back over-long."""
+    chunks, size = [], 0
+    # The response closes itself once the whole body is read; stop there, before touching the socket again.
+    while size <= MAX_RESPONSE and not response.isclosed():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError
+        sock.settimeout(remaining)
+        chunk = response.read1(64 * 1024)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        size += len(chunk)
+    return b"".join(chunks)
+
+
 def complete(api_key, payload, seconds=None):
     """Return the status and OpenRouter's body, or None when no body arrived.
     The deadline covers the whole call, not each socket wait, so a slow trickle cannot outlast the browser."""
@@ -173,19 +195,7 @@ def complete(api_key, payload, seconds=None):
         # getresponse() may hand the socket to the response and clear connection.sock, so keep it now.
         sock = connection.sock
         response = connection.getresponse()
-        chunks, size = [], 0
-        # The response closes itself once the whole body is read; stop there, before touching the socket again.
-        while size <= MAX_RESPONSE and not response.isclosed():
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError
-            sock.settimeout(remaining)
-            chunk = response.read1(64 * 1024)
-            if not chunk:
-                break
-            chunks.append(chunk)
-            size += len(chunk)
-        body = b"".join(chunks)
+        body = read_body(response, sock, deadline)
         if len(body) > MAX_RESPONSE:
             return 502, None
         status = response.status
@@ -196,6 +206,76 @@ def complete(api_key, payload, seconds=None):
         return 502, None
     finally:
         connection.close()
+
+
+def stream_event(data, event=None):
+    """One server-sent event; data is JSON-encoded."""
+    return (f"event: {event}\n" if event else "").encode() + b"data: " + json.dumps(data).encode() + b"\n\n"
+
+
+def stream_complete(api_key, payload, start, write, seconds=None):
+    """Relay a streamed reply event by event as it arrives, then return None.
+    If OpenRouter answers with an error instead of a stream, return (status, body) for the whole-reply path.
+    A stream cut short (deadline, size cap, dropped connection) ends with an error event in OpenRouter's own shape,
+    so the browser reports it like any mid-stream error. The same whole-call deadline as complete() applies."""
+    deadline = time.monotonic() + (seconds or CALL_SECONDS)
+    connection = http.client.HTTPSConnection("openrouter.ai", timeout=seconds or CALL_SECONDS)
+    started = False
+
+    def fail(code, message):
+        if not started:
+            return code, None
+        write(stream_event({"error": {"code": code, "message": message}}))
+        return None
+
+    try:
+        connection.request(
+            "POST", "/api/v1/chat/completions", body=json.dumps(payload).encode(),
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "X-Title": "Adiosbox"},
+        )
+        sock = connection.sock
+        response = connection.getresponse()
+        if response.status != 200 or not (response.getheader("Content-Type") or "").startswith("text/event-stream"):
+            body = read_body(response, sock, deadline)
+            if len(body) > MAX_RESPONSE:
+                return 502, None
+            return (response.status if 400 <= response.status < 600 else 502), body
+        start()
+        started = True
+        # Forward whole events only, so a cut-off never leaves half an event in front of the error event.
+        # ponytail: splits on blank lines written as \n\n, which OpenRouter sends; a \r\n stream would arrive in one piece at the end.
+        pending, size = b"", 0
+        while not response.isclosed():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            sock.settimeout(remaining)
+            chunk = response.read1(64 * 1024)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > MAX_RESPONSE:
+                return fail(502, "The reply passed the launcher's size limit, so it was cut off.")
+            events, separator, pending = (pending + chunk).rpartition(b"\n\n")
+            if separator:
+                write(redact_key(events + separator, api_key))
+        if pending.strip():
+            write(redact_key(pending + b"\n\n", api_key))
+        return None
+    except ClientGone:
+        raise
+    except TimeoutError:
+        return fail(504, f"The launcher stopped the reply at its {CALL_SECONDS}-second deadline.")
+    except (OSError, http.client.HTTPException):
+        return fail(502, "The connection to OpenRouter dropped before the reply finished.")
+    finally:
+        connection.close()
+
+
+def redact_key(data, api_key):
+    """Remove the key, raw or JSON-escaped, from bytes headed for the browser or a trace."""
+    escaped = json.dumps(api_key)[1:-1].encode()
+    return data.replace(escaped, b"[redacted]").replace(api_key.encode(), b"[redacted]")
 
 
 def refuse_secrets(text, api_key):
@@ -522,7 +602,32 @@ class PlaygroundHandler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
 
-        status, body = complete(self.api_key, payload)
+        if payload["stream"]:
+            def start():
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("X-Adiosbox-Stream", "1")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+
+            def write(data):
+                try:
+                    self.wfile.write(data)
+                except OSError as error:  # BrokenPipe, ConnectionReset, ConnectionAborted, macOS EPROTOTYPE
+                    raise ClientGone from error
+
+            try:
+                result = stream_complete(self.api_key, payload, start, write)
+                if result is None:
+                    # HTTP/1.0: the connection closes after this, which ends the stream for the browser.
+                    write(stream_event({"request": redact_key(json.dumps(payload).encode(), self.api_key).decode(),
+                                        "source": "OpenRouter"}, "adiosbox-receipt"))
+                    return
+            except ClientGone:
+                return
+            status, body = result
+        else:
+            status, body = complete(self.api_key, payload)
         body = completion_trace(payload, body, self.api_key)
         try:
             self.send_response(status)

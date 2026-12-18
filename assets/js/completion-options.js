@@ -79,7 +79,9 @@ export function readTemperature(field = globalThis.document?.getElementById('tem
 }
 
 // The one request body for hosted and local runs. The local launcher validates it and forwards it.
-export function completionBody({ modelId, prompt, input, includeUsage = false, provider, enforceTeachbackSchema = false, temperature }) {
+export function completionBody({
+  modelId, prompt, input, includeUsage = false, provider, enforceTeachbackSchema = false, temperature, stream = false,
+}) {
   return {
     model: modelId,
     messages: [
@@ -87,13 +89,68 @@ export function completionBody({ modelId, prompt, input, includeUsage = false, p
       { role: 'user', content: input },
     ],
     max_tokens: capsReasoning(modelId, provider) ? reasoningCompletionTokenLimit : completionTokenLimit,
-    stream: false,
+    stream,
     ...(temperature !== undefined && { temperature }),
     ...(capsReasoning(modelId, provider) && { reasoning: { max_tokens: reasoningTokenLimit } }),
     ...(includeUsage && { usage: { include: true } }),
     ...(provider && { provider: { only: [provider], allow_fallbacks: false, require_parameters: true } }),
     ...(enforceTeachbackSchema && { response_format: teachbackFormat }),
   };
+}
+
+// Read a streamed reply (server-sent events) and rebuild the whole-reply JSON readCompletion expects, so every
+// check after it runs unchanged. onText gets the text so far after each piece. Keep-alive comments are skipped;
+// an adiosbox-receipt event (the local launcher's redacted request) comes back separately. Reads to the end of
+// the stream rather than stopping at [DONE], because the launcher's receipt follows it. onThinking fires while a
+// reasoning model streams its reasoning (not shown) before any answer text, so the wait has a visible cause.
+export async function readStream(body, onText, onThinking = () => {}) {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+  const choice = { message: { content: '' }, finish_reason: null };
+  const payload = { choices: [choice] };
+  let receipt = null;
+  let pending = '';
+  const handle = block => {
+    let event = '';
+    const data = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+    }
+    const text = data.join('\n');
+    if (!data.length || text === '[DONE]') return;
+    let chunk;
+    try {
+      chunk = JSON.parse(text);
+    } catch {
+      throw new CompletionError('OpenRouter sent a streamed reply the page could not read. Try again or choose another model.');
+    }
+    if (event === 'adiosbox-receipt') {
+      receipt = chunk;
+      return;
+    }
+    if (chunk?.error) payload.error = chunk.error;
+    if (typeof chunk?.model === 'string') payload.model = chunk.model;
+    if (typeof chunk?.provider === 'string') payload.provider = chunk.provider;
+    if (chunk?.usage) payload.usage = chunk.usage;
+    const part = chunk?.choices?.[0];
+    if (part?.finish_reason) choice.finish_reason = part.finish_reason;
+    if (part?.error) choice.error = part.error;
+    if (typeof part?.delta?.refusal === 'string') choice.message.refusal = (choice.message.refusal ?? '') + part.delta.refusal;
+    if (part?.delta?.reasoning && !choice.message.content) onThinking();
+    if (typeof part?.delta?.content === 'string' && part.delta.content) {
+      choice.message.content += part.delta.content;
+      onText(choice.message.content);
+    }
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    const blocks = (pending + value).split(/\r?\n\r?\n/);
+    pending = blocks.pop();
+    blocks.forEach(handle);
+  }
+  if (pending.trim()) handle(pending);
+  return { text: JSON.stringify(payload), receipt };
 }
 
 export function describeModel(requested, reported) {

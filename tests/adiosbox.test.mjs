@@ -12,7 +12,7 @@ import { checkFactPair, compareFactChecks, prepareFactInputs, sameFactScenario }
 import { parseInline, parseMarkdown } from '../assets/js/markdown.js';
 import { enrich, readFields, sections, stepKind, toneFor, unmatched } from '../assets/js/layouts.js';
 import {
-  CompletionError, completionBody, freeRetryLimit, readCompletion, readTemperature, withFreeRetries,
+  CompletionError, completionBody, freeRetryLimit, readCompletion, readStream, readTemperature, withFreeRetries,
 } from '../assets/js/completion-options.js';
 import {
   canaryHistory, checkSchedule, gradeCanary, passRange, readVote, runPromptExperiment, summarizeRepeats, validatePromptCase,
@@ -369,6 +369,60 @@ print(json.dumps(out))
   assert.deepEqual(result, { whole: [200, true], chunked: [200, true], error: [500, true], trickle: [504, false] });
 });
 
+test('the launcher relays a stream event by event, redacts the key, and ends a cut-off stream with an error event', () => {
+  const result = JSON.parse(execFileSync('python3', ['-I', '-B', '-c', `
+import http.client, json, sys, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+sys.path.insert(0, ${JSON.stringify(new URL('scripts', root).pathname)})
+import playground
+events = b': OPENROUTER PROCESSING\\n\\ndata: {"choices":[{"delta":{"content":"Hi secret-key-1"}}]}\\n\\ndata: {"usage":{"cost":0.001}}\\n\\ndata: [DONE]\\n\\n'
+class Fake(BaseHTTPRequestHandler):
+    def log_message(self, *args): pass
+    def do_POST(self):
+        self.rfile.read(int(self.headers['Content-Length']))
+        mode = self.path.rsplit('/', 1)[-1]
+        if mode == 'refused':
+            body = b'{"error":{"message":"No credits"}}'
+            self.send_response(402)
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream')
+        self.end_headers()
+        # Split mid-event, so the relay must hold half an event until its blank line arrives.
+        for piece in (events[:40], events[40:70], events[70:]):
+            self.wfile.write(piece)
+            self.wfile.flush()
+            time.sleep(0.3 if mode == 'slow' else 0.01)
+server = ThreadingHTTPServer(('127.0.0.1', 0), Fake)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+mode = ''
+class Local(http.client.HTTPConnection):
+    def __init__(self, host, timeout=None):
+        super().__init__('127.0.0.1', server.server_address[1], timeout=timeout)
+    def request(self, method, url, **kw):
+        super().request(method, url + '/' + mode, **kw)
+playground.http.client.HTTPSConnection = Local
+out = {}
+for mode, seconds in (('stream', 5), ('refused', 5), ('slow', 0.45)):
+    writes, started = [], []
+    result = playground.stream_complete('secret-key-1', {}, lambda: started.append(1), writes.append, seconds=seconds)
+    out[mode] = {'result': None if result is None else [result[0], result[1].decode()], 'started': bool(started),
+                 'writes': [w.decode() for w in writes]}
+print(json.dumps(out))
+`]).toString());
+  const { stream, refused, slow } = result;
+  assert.equal(stream.result, null);
+  assert.ok(stream.writes.every(write => write.endsWith('\n\n')), 'only whole events are forwarded');
+  assert.equal(stream.writes.join(''), ': OPENROUTER PROCESSING\n\ndata: {"choices":[{"delta":{"content":"Hi [redacted]"}}]}\n\ndata: {"usage":{"cost":0.001}}\n\ndata: [DONE]\n\n');
+  assert.deepEqual(refused, { result: [402, '{"error":{"message":"No credits"}}'], started: false, writes: [] },
+    'an error reply before any stream goes back to the whole-reply path');
+  assert.equal(slow.started, true);
+  assert.match(slow.writes.at(-1), /^data: \{"error": \{"code": 504, "message": "The launcher stopped the reply at its \d+-second deadline\."\}\}\n\n$/);
+});
+
 test('two browsers on one launcher cannot overwrite each other, and a newer disk save wins on restore', () => {
   const result = JSON.parse(execFileSync('python3', ['-I', '-B', '-c', `
 import json, sys, tempfile
@@ -643,6 +697,9 @@ except ValueError: print('null')
   assert.equal(relay({ ...body, reasoning: { max_tokens: 99999 } }), null);
   const { provider, ...unpinned } = body;
   assert.equal(relay(unpinned), null, 'a response format needs a pinned provider');
+  const streamed = completionBody({ modelId: 'openai/gpt-oss-20b', prompt: 's', input: 'u', stream: true });
+  assert.deepEqual(relay(streamed), streamed, 'a streamed request passes as is');
+  assert.equal(relay({ ...paid, stream: 'yes' }).stream, false, 'only a real true asks for a stream');
   const cool = completionBody({ modelId: 'openai/gpt-oss-20b', prompt: 's', input: 'u', temperature: 0 });
   assert.equal(cool.temperature, 0, 'temperature 0 is sent, not dropped as falsy');
   assert.equal('temperature' in paid, false, 'an empty Temperature leaves the provider default');
@@ -655,6 +712,49 @@ except ValueError: print('null')
   for (const value of ['-1', '2.1', 'warm']) assert.throws(() => readTemperature({ value }), CompletionError);
   assert.throws(() => readTemperature({ value: '', validity: { badInput: true } }), CompletionError,
     'text a number field cannot parse is refused, not sent as the provider default');
+});
+
+test('a streamed reply shows text as it arrives and rebuilds the whole reply for the usual checks', async () => {
+  const streamOf = (text, cuts) => new ReadableStream({
+    start(controller) {
+      let from = 0;
+      for (const to of [...cuts, text.length]) {
+        controller.enqueue(new TextEncoder().encode(text.slice(from, to)));
+        from = to;
+      }
+      controller.close();
+    },
+  });
+  const sse = [
+    ': OPENROUTER PROCESSING',
+    'data: {"model":"test/a","provider":"Stub","choices":[{"delta":{"content":"Hello"}}]}',
+    'data: {"choices":[{"delta":{"content":", wörld"},"finish_reason":"stop"}]}',
+    'data: {"choices":[{"delta":{}}],"usage":{"total_tokens":12,"cost":0.0004}}',
+    'data: [DONE]',
+    'event: adiosbox-receipt\ndata: {"request":"{}","source":"OpenRouter"}',
+  ].join('\n\n') + '\n\n';
+  const bytes = new TextEncoder().encode(sse);
+  // Cut inside an event and inside the two-byte ö, so both the event split and the decoder are exercised.
+  const oe = sse.indexOf('ö');
+  const stream = new ReadableStream({ start(c) { c.enqueue(bytes.slice(0, 60)); c.enqueue(bytes.slice(60, new TextEncoder().encode(sse.slice(0, oe)).length + 1)); c.enqueue(bytes.slice(new TextEncoder().encode(sse.slice(0, oe)).length + 1)); c.close(); } });
+  const seen = [];
+  const { text, receipt } = await readStream(stream, so => seen.push(so));
+  assert.deepEqual(seen, ['Hello', 'Hello, wörld']);
+  assert.deepEqual(receipt, { request: '{}', source: 'OpenRouter' });
+  const result = readCompletion({ ok: true }, text, { modelId: 'test/a', includeUsage: true });
+  assert.deepEqual([result.content, result.reportedModel, result.reportedProvider, result.usage.cost, result.truncated],
+    ['Hello, wörld', 'test/a', 'Stub', 0.0004, false]);
+  const crlf = await readStream(streamOf('data: {"choices":[{"delta":{"content":"a"},"finish_reason":"length"}]}\r\n\r\n', [10]), () => {});
+  assert.equal(readCompletion({ ok: true }, crlf.text, { modelId: 'test/a' }).truncated, true, 'CRLF events and a cut-off reply');
+  const failed = await readStream(streamOf('data: {"choices":[{"delta":{"content":"par"}}]}\n\ndata: {"error":{"code":502,"message":"Provider dropped"},"choices":[{"delta":{},"finish_reason":"error"}]}\n\n', []), () => {});
+  assert.throws(() => readCompletion({ ok: true }, failed.text, { modelId: 'test/a' }), /completion error.*Provider dropped/s, 'a mid-stream error is the usual completion error');
+  await assert.rejects(readStream(streamOf('data: {not json\n\n', []), () => {}), CompletionError);
+  let thinking = 0;
+  await readStream(streamOf('data: {"choices":[{"delta":{"reasoning":"hmm"}}]}\n\ndata: {"choices":[{"delta":{"content":"a"}}]}\n\ndata: {"choices":[{"delta":{"reasoning":"more"}}]}\n\n', []), () => {}, () => { thinking += 1; });
+  assert.equal(thinking, 1, 'thinking is reported only before the answer text starts');
+  const body = completionBody({ modelId: 'test/a', prompt: 'p', input: 'i', stream: true });
+  assert.equal(body.stream, true);
+  assert.equal(completionBody({ modelId: 'test/a', prompt: 'p', input: 'i' }).stream, false);
 });
 
 test('call traces redact the key, including its JSON-escaped form', () => {

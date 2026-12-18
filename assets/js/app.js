@@ -16,7 +16,7 @@ import {
   summarizeRun, timeoutReason, withCallDeadline,
 } from './run-state.js';
 import {
-  CompletionError, completionBody, describeModel, freeRetryLimit, isFreeModel, readCompletion, readTemperature, withFreeRetries,
+  CompletionError, completionBody, describeModel, freeRetryLimit, isFreeModel, readCompletion, readStream, readTemperature, withFreeRetries,
 } from './completion-options.js';
 
 const local = document.body.hasAttribute('data-local-openrouter');
@@ -76,6 +76,7 @@ function complete(options) {
 
 async function completeOnce({
   input, prompt, modelId, apiKey, signal, includeUsage = false, experiment, step, provider, enforceTeachbackSchema, visibility,
+  onText, onThinking,
 }) {
   signal.throwIfAborted();
   if (!prompt.trim() || prompt.length > limits.promptChars || !input.trim() || input.length > limits.inputChars) {
@@ -84,7 +85,10 @@ async function completeOnce({
   const headers = { 'Content-Type': 'application/json' };
   if (!local) headers.Authorization = `Bearer ${apiKey}`;
   const temperature = readTemperature();
-  const body = JSON.stringify(completionBody({ modelId, prompt, input, includeUsage, provider, enforceTeachbackSchema, temperature }));
+  // onText asks for a streamed reply: the text appears as it arrives, and the whole reply is checked at the end.
+  const body = JSON.stringify(completionBody({
+    modelId, prompt, input, includeUsage, provider, enforceTeachbackSchema, temperature, stream: Boolean(onText),
+  }));
   if (new TextEncoder().encode(body).length > limits.requestBytes) {
     throw new CompletionError('The full request is too large. Shorten the input or prompt.', false, 'edit-request');
   }
@@ -98,6 +102,9 @@ async function completeOnce({
   };
   let response;
   let responseText;
+  let streamReceipt;
+  // Once text has shown, a retry would bill again for a reply the reader already saw, so nothing retries after that.
+  let sawText = false;
   const started = performance.now();
   try {
     response = await fetch(endpoint, {
@@ -109,11 +116,18 @@ async function completeOnce({
       redirect: 'error',
       cache: 'no-store',
     });
-    responseText = await response.text();
+    if (onText && response.ok && response.headers.get('Content-Type')?.startsWith('text/event-stream')) {
+      ({ text: responseText, receipt: streamReceipt } = await readStream(response.body, text => {
+        sawText = true;
+        onText(text);
+      }, onThinking));
+    } else {
+      responseText = await response.text();
+    }
   } catch (error) {
     finish({ state: signal.aborted ? 'aborted' : 'transport_error', outcome: signal.aborted ? 'aborted' : 'failed',
-      http_status: response?.status ?? null });
-    if (!signal.aborted && error instanceof Error) error.retryable = true;
+      http_status: response?.status ?? null, ...(error instanceof CompletionError && { error: error.message }) });
+    if (!signal.aborted && error instanceof Error) error.retryable = !sawText && !(error instanceof CompletionError);
     throw error;
   }
   if (local && response.headers.get('X-Adiosbox-Limit')) {
@@ -141,6 +155,13 @@ async function completeOnce({
       response: traceBody(responseText),
       response_source: receipt.source,
     };
+  } else if (local && response.headers.get('X-Adiosbox-Stream') === '1') {
+    // The launcher ends a stream with its receipt; without one, it stopped partway.
+    if (typeof streamReceipt?.request !== 'string') {
+      finish({ state: 'relay_error', http_status: response.status, outcome: 'failed' });
+      throw new CompletionError('The local launcher stopped before the reply finished. Restart it if this happens again.', !sawText);
+    }
+    tracedResponse = { request: traceBody(streamReceipt.request), response: traceBody(responseText), response_source: streamReceipt.source };
   } else {
     tracedResponse = { response: traceBody(responseText, apiKey), response_source: local ? 'local proxy' : 'OpenRouter' };
   }
@@ -176,6 +197,7 @@ async function completeOnce({
       usage: result.usage ?? null,
     } };
   } catch (error) {
+    if (sawText && error instanceof Error) error.retryable = false;
     if (!signal.aborted) finish({ outcome: 'failed', error: error.message, retryable: error.retryable === true });
     throw error;
   }
@@ -423,17 +445,50 @@ function setupExperiment(experiment) {
           : chain ? `Running step ${step} of ${stages.length}…` : label ? `Running prompt ${label}…` : 'Waiting for OpenRouter…';
         setStatus(runStatus, progress);
         setStatus(copyStatus, '');
-        const { content, reportedModel, reportedProvider, truncated, receipt } = await withCallDeadline(request, () => complete({
-          input: factInputs?.[step - 1] ?? handoff, prompt, modelId, apiKey, signal: request.signal,
-          experiment: experiment.id, step: label || step,
-          includeUsage: true,
-        }));
+        // The reply streams in as plain text (aria-busy, so a screen reader waits); Markdown is drawn once it is whole.
+        // If the call fails partway, the result goes back to what it showed before.
+        const before = result.dataset.source;
+        const metaBefore = meta.textContent;
+        // Copy and Hand off would read the half-streamed text, so they wait for the whole reply.
+        const actionsBefore = [copyButton.disabled, variant.handoff.disabled];
+        let streaming = false;
+        let completion;
+        try {
+          completion = await withCallDeadline(request, () => complete({
+            input: factInputs?.[step - 1] ?? handoff, prompt, modelId, apiKey, signal: request.signal,
+            experiment: experiment.id, step: label || step,
+            includeUsage: true,
+            onThinking: () => { meta.textContent = 'The model is thinking…'; },
+            onText: text => {
+              if (!streaming) {
+                streaming = true;
+                result.classList.remove('lay');
+                delete result.dataset.source;
+                result.setAttribute('aria-busy', 'true');
+                meta.textContent = 'Reply arriving…';
+                copyButton.disabled = variant.handoff.disabled = true;
+              }
+              result.textContent = text;
+            },
+          }));
+        } catch (error) {
+          if (streaming) {
+            renderResult(result, before ?? '');
+            [copyButton.disabled, variant.handoff.disabled] = actionsBefore;
+          }
+          meta.textContent = metaBefore;
+          throw error;
+        } finally {
+          result.removeAttribute('aria-busy');
+        }
+        const { content, reportedModel, reportedProvider, truncated, receipt } = completion;
 
         result.dataset.resultState = truncated ? 'partial' : 'live';
         receipts.set(result, receipt);
         linkRunOutput(result, runRecord);
-        renderResult(result, content);
+        // Title first: the Raw text toggle names the result by its title.
         if (!chain && !factTest) title.textContent = label ? `Result ${label}` : 'Your result';
+        renderResult(result, content);
         meta.textContent = describeModel(modelId, reportedModel);
         copyButton.disabled = false;
         variant.handoff.disabled = false;
