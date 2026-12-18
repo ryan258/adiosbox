@@ -12,9 +12,10 @@
       <button type="button" class="secondary" id="case-export" disabled>Export cases</button>
       <button type="button" class="secondary" id="case-import">Import cases</button>
       <button type="button" class="secondary" id="case-rerun" disabled>Rerun this experiment’s cases</button>
-      <input type="file" id="case-file" accept=".json,application/json" hidden>
+      <input type="file" id="case-file" accept=".json,.csv,.jsonl,application/json,text/csv" hidden>
     </div>
     <p class="status" id="case-library-status" role="status"></p>
+    <p class="help" id="case-import-help">Import cases takes an export file, or a case set for the experiment on screen: a CSV with a header row or a JSON Lines file, one case per row. Columns are <code>name</code>, <code>expected</code>, <code>model</code>, and the workbench’s field names; a column you leave out keeps the workbench’s current value.</p>
     <p class="help" id="case-rerun-help">Rerun runs every saved case of the selected case’s experiment, one after another, on the model now in Setup, and downloads a Markdown report: each case’s expected behavior beside what came back. Each run is also in the run log. Graphs that stop for your approval, blind comparisons, and cold restarts need you at each step, so they can’t be rerun this way.</p>
   </div>
   <div class="case-library-fields">
@@ -26,7 +27,7 @@
 </details>
 <details id="run-log" class="case-library run-log">
   <summary>Run log</summary>
-  <p class="help">Every finished run across all experiments, newest first, from <code>runs/index.jsonl</code> in your Adiosbox data folder. Costs are what OpenRouter reported. Opening this makes no calls.</p>
+  <p class="help">Every finished run across all experiments, newest first, from <code>runs/index.jsonl</code> in your Adiosbox data folder. Costs are what OpenRouter reported. Tick two runs to compare their outputs. Opening this makes no calls.</p>
   <div class="case-library-fields">
     <label for="run-log-filter">Filter by experiment, model, or outcome</label>
     <input type="search" id="run-log-filter" autocomplete="off" spellcheck="false">
@@ -37,7 +38,9 @@
     <button type="button" class="secondary" id="run-log-refresh">Refresh</button>
     <button type="button" class="secondary" id="run-log-csv" disabled>Download shown runs as CSV</button>
     <button type="button" class="secondary" id="run-log-checks" disabled>Download pass rates as CSV</button>
+    <button type="button" class="secondary" id="run-log-compare" disabled>Compare picked runs</button>
   </div>
+  <section id="run-log-comparison" class="run-log-comparison" aria-label="Compared runs" aria-live="polite" hidden></section>
 </details>
 <dialog id="save-case" class="handoff" aria-labelledby="save-case-title" aria-describedby="save-case-source">
   <form id="save-case-form" novalidate>

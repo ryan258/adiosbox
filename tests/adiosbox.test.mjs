@@ -5,7 +5,7 @@ import { execFileSync as execFileSyncRaw } from 'node:child_process';
 const execFileSync = (command, args, options = {}) => execFileSyncRaw(command, args, { timeout: 60_000, ...options });
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { cleanCase, matchingCaseReceipt, mergeMarkers, readMarkers, rerunReport, restoreCases } from '../assets/js/cases.js';
+import { caseFromRow, cleanCase, matchingCaseReceipt, mergeMarkers, parseCsv, readCaseSet, readMarkers, rerunReport, restoreCases } from '../assets/js/cases.js';
 import { redactTraceText, traceBody } from '../assets/js/call-trace.js';
 import { checkRecall, checkStopCases, formatReportedUsage, replayCalls } from '../assets/js/comparison-lab.js';
 import { checkFactPair, compareFactChecks, prepareFactInputs, sameFactScenario } from '../assets/js/fact-test.js';
@@ -18,7 +18,7 @@ import {
   canaryHistory, checkSchedule, gradeCanary, passRange, readVote, runPromptExperiment, summarizeRepeats, validatePromptCase,
 } from '../assets/js/prompt-experiments.js';
 import { localDay, readExport, runOutputs } from '../assets/js/run-export.js';
-import { checksCsv, logCsv, logRows } from '../assets/js/run-log.js';
+import { checksCsv, comparableText, logCsv, logRows } from '../assets/js/run-log.js';
 import {
   beginRun, describeRunSummary, describeTemperatures, keyClearedReason, linkRunOutput, publicRunRecord, receipts, recordAttempt, settledState,
   summarizeRun, timeoutReason,
@@ -1197,6 +1197,34 @@ test('the run log lists runs newest first and exports a spreadsheet-safe CSV', (
   assert.equal(checkLines.length, 3, 'one row per model and check; runs without rates add none');
   assert.equal(checkLines[1], '2026-12-02T10:00:00Z,canary-say-unknown,canary-say-unknown,test/b,Right decision,2,3,0,21–94%');
   assert.match(checkLines[2], /,Names the gap,0,0,0,$/);
+});
+
+test('compared runs line up step by step under each step title', () => {
+  assert.equal(comparableText([{ title: 'Route', text: 'refund' }, { text: 'Done' }]), '#### Route\n\nrefund\n\n#### Output\n\nDone');
+  assert.equal(comparableText([]), '');
+});
+
+test('a CSV or JSON Lines case set becomes cases over the current setup, and bad files say why', () => {
+  assert.deepEqual(parseCsv('\uFEFFname,notes\r\n"Late, again","said ""soon""\nthen left"\n\n,x'),
+    [['name', 'notes'], ['Late, again', 'said "soon"\nthen left'], ['', 'x']]);
+  assert.throws(() => parseCsv('name\n"open'), /never closes/);
+  const rows = readCaseSet('name,notes,expected\nOne,first,Names a cause\nTwo,second,', 'set.csv');
+  assert.deepEqual(rows[1], { name: 'Two', notes: 'second', expected: '' });
+  assert.deepEqual(readCaseSet('{"notes":"a"}\n\n{"notes":"b"}\n', 'set.jsonl').map(row => row.notes), ['a', 'b']);
+  assert.throws(() => readCaseSet('[1]', 'set.jsonl'), /Line 1 is not a JSON object/);
+  assert.throws(() => readCaseSet('name\n', 'set.csv'), /no cases/);
+  assert.throws(() => readCaseSet('a,a\n1,2', 'set.csv'), /same name/);
+  const setup = { model: 'test/a', fields: { notes: 'current notes', instructions: 'prompt', 'fact:expected': 'yes' } };
+  assert.deepEqual(caseFromRow({ notes: 'new notes', expected: 'Says no', 'fact:expected': 'no' }, setup, 0),
+    { name: 'Imported case 1', expected: 'Says no', model: 'test/a', fields: { notes: 'new notes', instructions: 'prompt', 'fact:expected': 'no' } },
+    'name, expected, and model are case details; a field may be named with its fact: prefix');
+  assert.equal(caseFromRow({ instructions: 'v2' }, setup, 1).fields.notes, 'current notes', 'a missing column keeps the current value');
+  assert.equal(caseFromRow({ notes: 'a\r\nb' }, setup, 3).fields.notes, 'a\nb', 'Windows line breaks match what a textarea holds');
+  assert.throws(() => caseFromRow({ constructor: 'x' }, setup, 4), /does not use: "constructor"/, 'an inherited name is still unknown');
+  assert.deepEqual(readCaseSet('\uFEFF{"notes":"a"}', 'set.jsonl'), [{ notes: 'a' }], 'a byte-order mark is skipped');
+  assert.deepEqual(readCaseSet('name,notes,\nOne,first,\nTwo', 'set.csv'), [{ name: 'One', notes: 'first' }, { name: 'Two' }],
+    'an empty trailing header column is dropped, and a short row leaves its missing columns out');
+  assert.throws(() => caseFromRow({ input: 'x' }, setup, 2), /Case 3 has a column this workbench does not use: "input"\. Use name, expected, model, notes, instructions, fact:expected\./);
 });
 
 test('download file names use the local date, not the UTC one', () => {

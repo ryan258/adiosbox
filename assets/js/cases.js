@@ -111,7 +111,85 @@ export function cleanCase(value) {
   return { id, experiment, name, expected, model, revision, graphRevision, savedAt, fields: Object.fromEntries(fields), receipt, progress: cleanProgress(value.progress) };
 }
 
-export function confirmSetupReplacement(experiment, message = '') {
+// RFC 4180 CSV: quoted values may hold commas, doubled quotes, and line breaks. Blank lines are skipped.
+export function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let value = '';
+  let quoted = false;
+  text = text.replace(/^\uFEFF/, '');
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (quoted) {
+      if (char === '"' && text[index + 1] === '"') { value += '"'; index += 1; }
+      else if (char === '"') quoted = false;
+      else value += char;
+    } else if (char === '"' && !value) quoted = true;
+    else if (char === ',') { row.push(value); value = ''; }
+    else if (char === '\n' || char === '\r') {
+      if (char === '\r' && text[index + 1] === '\n') index += 1;
+      row.push(value);
+      rows.push(row);
+      row = [];
+      value = '';
+    } else value += char;
+  }
+  if (quoted) throw new Error('A quoted CSV value never closes.');
+  if (value || row.length) rows.push([...row, value]);
+  return rows.filter(line => line.some(cell => cell.trim()));
+}
+
+// A case set (CSV with a header row, or JSON Lines) as one plain object per case.
+export function readCaseSet(text, fileName) {
+  text = text.replace(/^\uFEFF/, '');
+  // ponytail: numbers count non-blank lines and rows, so they drift past a blank line or a multiline cell.
+  let rows;
+  if (/\.jsonl$/i.test(fileName)) {
+    rows = text.split(/\r?\n/).filter(line => line.trim()).map((line, index) => {
+      let value;
+      try { value = JSON.parse(line); } catch { throw new Error(`Line ${index + 1} is not valid JSON.`); }
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`Line ${index + 1} is not a JSON object.`);
+      return value;
+    });
+  } else {
+    const [header = [], ...lines] = parseCsv(text);
+    // A trailing comma on the header makes an empty, unused column; drop it rather than refuse the file.
+    while (header.length && !header.at(-1).trim() && lines.every(line => !line[header.length - 1]?.trim())) header.pop();
+    const names = header.map(name => name.trim());
+    if (new Set(names).size !== names.length) throw new Error('Two CSV columns have the same name.');
+    rows = lines.map((line, index) => {
+      if (line.slice(names.length).some(cell => cell.trim())) throw new Error(`Row ${index + 2} has more values than the header has columns.`);
+      // A short row leaves its missing columns out, so they keep the workbench's values.
+      return Object.fromEntries(names.flatMap((name, column) => column < line.length ? [[name, line[column]]] : []));
+    });
+  }
+  if (!rows.length) throw new Error('The file has no cases.');
+  if (rows.length > 500) throw new Error('Import at most 500 cases at a time.');
+  return rows;
+}
+
+// One imported row over the workbench's current setup. Columns: name, expected, model, and the workbench's own
+// field names ("fact:" may be left off). A missing column keeps the current value; an unknown one stops the import.
+export function caseFromRow(row, setup, index) {
+  const extra = { name: `Imported case ${index + 1}`, expected: '', model: setup.model };
+  // A keyed lab's answer key is fact:expected; plain "expected" stays the case's own expected behavior.
+  const columns = new Map(Object.keys(setup.fields).map(key => {
+    const short = key.replace(/^fact:/, '');
+    return [short in extra ? key : short, key];
+  }));
+  const fields = { ...setup.fields };
+  for (const [column, value] of Object.entries(row)) {
+    if (typeof value !== 'string') throw new Error(`Case ${index + 1}: "${column}" must be text.`);
+    // A textarea stores \n only, so a Windows line break would read as an unsaved edit once the case opens.
+    const text = value.replace(/\r\n?/g, '\n');
+    if (Object.hasOwn(extra, column)) extra[column] = text.trim() || extra[column];
+    else if (columns.has(column) || Object.hasOwn(fields, column)) fields[columns.get(column) ?? column] = text;
+    else throw new Error(`Case ${index + 1} has a column this workbench does not use: "${column}". Use name, expected, model, ${[...columns.keys()].join(', ')}.`);
+  }
+  return { ...extra, fields };
+}
+
+function confirmSetupReplacement(experiment, message = '') {
   const detail = { message, asked: false };
   return experiment.dispatchEvent(new CustomEvent('before-replace-setup', { cancelable: true, detail })) &&
     (detail.asked || !message || window.confirm(message));
@@ -716,6 +794,34 @@ export function setupCases(experiments, model, openExperiment) {
     const added = [];
     try {
       if (file.size > 10 * 1024 * 1024) throw new Error('Choose an export smaller than 10 MB.');
+      if (/\.(csv|jsonl)$/i.test(file.name)) {
+        // A case set for the experiment open now: each row is the current setup with its columns filled in.
+        const experiment = experiments.find(item => !item.hidden);
+        if (!experiment) throw new Error('Open the experiment these cases are for, then import the file.');
+        const setup = readCaseSetup(experiment, model.value);
+        const now = Date.now();
+        const cases = readCaseSet(await file.text(), file.name).map((row, index) => {
+          const record = caseFromRow(row, setup, index);
+          try {
+            return cleanCase({ ...record, id: crypto.randomUUID(), experiment: experiment.id,
+              revision: revisionFor(experiment), graphRevision: graphRevisionFor(experiment), savedAt: now + index });
+          } catch (error) {
+            throw new Error(`Case ${index + 1} (${record.name.slice(0, 40)}): ${error.message}`);
+          }
+        });
+        const title = experiment.querySelector('h2').textContent.trim();
+        if (!window.confirm(`Add ${cases.length} ${cases.length === 1 ? 'case' : 'cases'} to “${title}”? Columns you left out keep the workbench’s current values.`)) {
+          show(libraryStatus, 'Import canceled. Nothing was added.');
+          return;
+        }
+        for (const record of cases) {
+          write(prefix + record.id, JSON.stringify(record));
+          added.push(prefix + record.id);
+        }
+        refresh();
+        show(libraryStatus, `Added ${cases.length} ${cases.length === 1 ? 'case' : 'cases'} to “${title}”. Select one and choose Rerun this experiment’s cases to run them all.`);
+        return;
+      }
       const imported = JSON.parse(await file.text());
       if (imported?.format !== format || imported.schemaVersion !== schemaVersion || !Array.isArray(imported.cases)) {
         throw new Error('Choose an Adiosbox case export.');
